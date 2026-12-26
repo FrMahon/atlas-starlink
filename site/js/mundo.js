@@ -183,8 +183,8 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const giroCercano = controlar(cercana, { minDistance: .02, maxDistance: .9, maxPolarAngle: 1.5, enabled: false })
 
   let duracionPar = 1, cercania = 0 // cercanía: 0 mirando la Tierra, 1 pegado a un satélite
-  let seguido = null, atado = null, pase = null, corrida = 0, entrada = quieto ? null : performance.now()
-  let alTocar = () => {}, alPasar = () => {}
+  let seguido = null, mirada = null, atado = null, pase = null, corrida = 0, entrada = quieto ? null : performance.now()
+  let alTocar = () => {}, alPasar = () => {}, alTocarParte = () => {}, alPasarParte = () => {}
   const p = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Matrix4(), marco = new THREE.Quaternion()
 
   function donde(i, destino = new THREE.Vector3()) {
@@ -192,6 +192,12 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     p.fromArray(a, i * 3); q.fromArray(b, i * 3)
     const radio = THREE.MathUtils.lerp(p.length(), q.length(), k)
     return destino.lerpVectors(p, q, k).setLength(radio || 1e-9)
+  }
+
+  /** Dónde está una pieza, vista desde el centro al que apunta la cámara cercana. */
+  function dondeEsta({ malla, punto }, destino) {
+    modelo.updateMatrixWorld(true)
+    return destino.copy(punto).applyMatrix4(malla.matrixWorld).sub(modelo.position).applyQuaternion(modelo.quaternion.clone().invert()).setY(destino.y - modelo.userData.centro)
   }
 
   /** Orienta los ejes según el satélite: arriba, lejos de la Tierra; adelante, hacia donde va. */
@@ -202,6 +208,8 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     base.makeBasis(adelante.clone().cross(arriba), arriba, adelante.negate())
     marco.setFromRotationMatrix(base)
   }
+
+  const distanciaMinima = () => modelo.userData.radio * .22 + .003
 
   function medir() {
     const { clientWidth: ancho, clientHeight: alto } = canvas
@@ -239,6 +247,26 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     return mejor
   }
 
+  /** Qué parte del satélite seguido hay ahí. Con el dedo se prueba también alrededor: hay piezas de pocos píxeles. */
+  const rayo = new THREE.Raycaster()
+  function buscarParte(x, y, margen = 0) {
+    if (seguido === null || pase) return null
+    const { width, height, left, top } = canvas.getBoundingClientRect()
+    for (const [dx, dy] of margen ? [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]] : [[0, 0]]) {
+      rayo.setFromCamera(new THREE.Vector2((x + dx * margen - left) / width * 2 - 1, 1 - (y + dy * margen - top) / height * 2), camara)
+      const [golpe] = rayo.intersectObject(modelo)
+      if (golpe) return golpe.object.userData.parte
+    }
+    return null
+  }
+
+  /** El mismo material con un resplandor rosa. */
+  const marcados = new Map()
+  function marcado(material) {
+    if (!marcados.has(material)) marcados.set(material, Object.assign(material.clone(), { emissive: new THREE.Color(ROSA), emissiveIntensity: .42 }))
+    return marcados.get(material)
+  }
+
   function enPantalla(i) {
     const v = donde(i).project(camara)
     return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]
@@ -248,6 +276,8 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   canvas.addEventListener('pointerdown', e => { bajada = e.isPrimary ? [e.clientX, e.clientY] : null; mouse = null })
   canvas.addEventListener('pointerup', e => {
     if (bajada && Math.hypot(e.clientX - bajada[0], e.clientY - bajada[1]) < 8) {
+      const parte = buscarParte(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 10)
+      if (parte) { bajada = null; return alTocarParte(parte) }
       // si uno está señalado, vale ese aunque se haya corrido un poco mientras se hacía clic
       let i = apuntado
       if (i >= 0) {
@@ -261,7 +291,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     bajada = null
   })
   canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) mouse = [e.clientX, e.clientY] })
-  canvas.addEventListener('pointerleave', () => { mouse = null; apuntado = -1; alPasar(-1) })
+  canvas.addEventListener('pointerleave', () => { mouse = null; apuntado = -1; alPasarParte(null); alPasar(-1) })
 
   function empezarPase(ms) {
     pase = { posicion: camara.position.clone(), giro: camara.quaternion.clone(), corrida, desde: performance.now(), ms: quieto ? 1 : ms }
@@ -281,6 +311,11 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       camara.position.copy(lejana.position)
       camara.quaternion.copy(lejana.quaternion)
     } else {
+      if (mirada) { // el cuerpo gira con el sol: la cámara acompaña a la pieza
+        dondeEsta(mirada, p)
+        cercana.position.add(p).sub(giroCercano.target)
+        giroCercano.target.copy(p)
+      }
       giroCercano.update()
       donde(seguido, modelo.position)
       orientar(seguido, modelo.position)
@@ -348,23 +383,28 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       }
       pintor.render(escena, camara)
       if (mouse && !pase) { // solo al mover el mouse: quieto, la etiqueta acompaña al que ya señaló
-        apuntado = buscar(...mouse, 22)
+        const parte = buscarParte(...mouse)
+        alPasarParte(parte, ...mouse)
+        apuntado = parte ? -1 : buscar(...mouse, 22)
         mouse = null
-        alPasar(apuntado)
+        if (!parte) alPasar(apuntado)
       }
     },
 
     seguir(i, tipo) {
       empezarPase(2400)
+      mirada = null
+      giroCercano.target.set(0, 0, 0)
+      this.marcarParte(null)
       if (modelo) escena.remove(modelo)
       modelo = crearSatelite(tipo)
       escena.add(modelo)
       cercana.position.copy(DESDE).multiplyScalar(modelo.userData.radio * 2.5 + .008)
-      giroCercano.minDistance = modelo.userData.radio * .22 + .003
+      giroCercano.minDistance = distanciaMinima()
       const { camera: ojo } = luzSol.shadow, { radio } = modelo.userData
       Object.assign(ojo, { left: -radio, right: radio, top: radio, bottom: -radio, near: radio, far: radio * 5 })
       ojo.updateProjectionMatrix()
-      luzSol.shadow.normalBias = radio * .0012
+      luzSol.shadow.normalBias = radio * .0024
       plomada.visible = pie.visible = true
       elegido.fill(0)
       elegido[i] = 1
@@ -381,11 +421,47 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       elegido.fill(0)
       for (const atributo of atributos) atributo.needsUpdate = true
       seguido = null
+      this.marcarParte(null)
       escena.remove(modelo)
       modelo = null
       camino.visible = plomada.visible = pie.visible = false
       giroLejano.enabled = true
       giroCercano.enabled = false
+    },
+    /** Las partes que tiene el satélite seguido. */
+    partes() {
+      const todas = new Set()
+      modelo.traverse(o => { if (o.isMesh) todas.add(o.userData.parte) })
+      return todas
+    },
+    /** Pinta una parte; con null, ninguna, y la cámara vuelve a mirar el satélite entero. */
+    marcarParte(parte) {
+      if (!parte && modelo && giroCercano.target.lengthSq()) {
+        empezarPase(900)
+        cercana.position.sub(giroCercano.target).setLength(modelo.userData.radio * 1.2)
+        giroCercano.target.set(0, 0, 0)
+        mirada = null
+      }
+      if (!parte && modelo) giroCercano.minDistance = distanciaMinima()
+      modelo?.traverse(o => { if (o.isMesh) o.material = o.userData.parte === parte ? marcado(o.userData.material) : o.userData.material })
+    },
+    /** Acerca la cámara a una parte, del lado de afuera del satélite. */
+    mirarParte(parte) {
+      const { radio, centro, largo } = modelo.userData
+      const mallas = []
+      modelo.traverse(o => { if (o.isMesh && o.userData.parte === parte) mallas.push(o) })
+      const hermanas = mallas.filter(o => o.parent === mallas[0].parent)
+      const entera = ['cuerpo', 'antena', 'celular'].includes(parte) // estas se miran completas; de las otras, la primera
+      const punto = entera ? hermanas.reduce((caja, o) => { o.geometry.computeBoundingBox(); return caja.union(o.geometry.boundingBox) }, new THREE.Box3()).getCenter(new THREE.Vector3()) : mallas[0].userData.punto
+      empezarPase(1100)
+      mirada = { malla: mallas[0], punto }
+      const hacia = dondeEsta(mirada, new THREE.Vector3())
+      const altura = hacia.y + centro < -.0001 ? -1.1 : .55 // las antenas planas se ven desde abajo
+      const lado = ['panel', 'cuerpo', 'brazo'].includes(parte) ? DESDE.clone() : hacia.clone().setY(0).normalize().setY(altura).normalize()
+      if (parte === 'panel') { mirada = null; hacia.set(0, 0, 0) }
+      giroCercano.minDistance = .0035
+      giroCercano.target.copy(hacia)
+      cercana.position.copy(lado).multiplyScalar(parte === 'panel' ? radio * 2.2 + .006 : entera || parte === 'brazo' ? largo * 2 : .0045).add(hacia)
     },
     trazarCamino({ indice, puntos: recorrido, desde }) {
       if (indice !== seguido) return
@@ -424,5 +500,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     posicion: i => donde(i).toArray(),
     set alTocar(fn) { alTocar = fn },
     set alPasar(fn) { alPasar = fn },
+    set alTocarParte(fn) { alTocarParte = fn },
+    set alPasarParte(fn) { alPasarParte = fn },
   }
 }

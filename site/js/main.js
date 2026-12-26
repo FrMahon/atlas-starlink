@@ -5,7 +5,8 @@ import { crearMundo } from './mundo.js'
 import { coordenadas, curiosidades, enVivo, orbita, tramos } from './numeros.js'
 import { direccionSol } from './orbitas.js'
 import { crearReloj } from './reloj.js'
-import { nombreModelo } from './satelite.js'
+import { explicar, ORDEN } from './partes.js'
+import { cualModelo, nombreModelo } from './satelite.js'
 
 const $ = selector => document.querySelector(selector)
 const numero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
@@ -35,7 +36,7 @@ function mundoPlano(cantidad) {
   const nada = () => {}
   return {
     cuadros: a => { posiciones = a.posiciones }, posicion: i => [...posiciones.subarray(i * 3, i * 3 + 3)], enPantalla: () => [0, 0],
-    dibujar: nada, seguir: nada, soltar: nada, trazarCamino: nada, volarA: nada, hilo: nada, soltarHilo: nada, resaltar: nada,
+    dibujar: nada, seguir: nada, soltar: nada, trazarCamino: nada, volarA: nada, hilo: nada, soltarHilo: nada, resaltar: nada, marcarParte: nada,
   }
 }
 
@@ -81,6 +82,7 @@ async function empezar() {
     pedidoCamino = reloj.t
     trabajador.postMessage({ tipo: 'camino', indice: elegido, t: reloj.t })
   }
+  const modelo = () => cualModelo(dato(elegido, 'tipo'), dato(elegido, 'masa_kg'), dato(elegido, 'nombre'))
   const nombreDe = quien => quien.apodo || suyo()?.nombre || ''
   const elegir = (i, apodo = '') => {
     if (i === elegido) return
@@ -96,7 +98,7 @@ async function empezar() {
     camino = null
     forma = orbita(filas[i], campos)
     mundo.resaltar(null)
-    mundo.seguir(i, dato(i, 'nombre').endsWith('[DTC]') ? 'celular' : dato(i, 'tipo'))
+    mundo.seguir(i, modelo())
     mostrarForma()
     pedirCamino()
     pasarPorArriba(-1)
@@ -123,6 +125,7 @@ async function empezar() {
   // ---- la ficha
   async function abrirFicha(nuevo) {
     quien = nuevo
+    mostrarParte(null)
     $('#nombre').textContent = nombreDe(nuevo) || nuevo.original
     $('#elegido').hidden = false
     $('#numeros').hidden = $('#vuelo').hidden = $('#modelo').hidden = elegido === null
@@ -132,6 +135,7 @@ async function empezar() {
     $('#adoptar').textContent = suyo() ? 'Cambiarle el nombre' : 'Adoptarlo'
     $('#adoptar').hidden = $('#compartir').hidden = elegido === null // un caído, recién cuando se confirma que existió
     $('#hermanos').hidden = familia().length === 0
+    $('#partes').hidden = elegido === null
     acomodar()
     $('#nombre').focus({ preventScroll: true })
     const cerca = cercania
@@ -312,6 +316,30 @@ async function empezar() {
   })
   mundo.alTocar = i => elegir(i)
 
+  // ---- las partes: se tocan en el modelo o se recorren con el botón
+  let parte = null
+  function mostrarParte(cual) {
+    parte = cual
+    mundo.marcarParte(cual)
+    $('#parte').hidden = !cual
+    $('#elegido').classList.toggle('con-parte', !!cual)
+    if (!cual) return
+    const { nombre, texto } = explicar(cual, modelo())
+    $('#parte-nombre').textContent = nombre
+    $('#parte-texto').textContent = texto
+  }
+  const recorrerPartes = () => {
+    const tiene = mundo.partes(), lista = ORDEN.filter(p => tiene.has(p))
+    mostrarParte(lista[(lista.indexOf(parte) + 1) % lista.length])
+    mundo.mirarParte(parte)
+    $('#otra-parte').focus({ preventScroll: true })
+  }
+  const cerrarParte = () => { mostrarParte(null); $('#partes').focus({ preventScroll: true }) }
+  mundo.alTocarParte = mostrarParte
+  $('#partes').addEventListener('click', recorrerPartes)
+  $('#otra-parte').addEventListener('click', recorrerPartes)
+  $('#cerrar-parte').addEventListener('click', cerrarParte)
+
   // ---- los números: la forma de la órbita queda fija; lo demás corre en vivo
   const apretada = matchMedia('(max-width: 60rem), (max-height: 44rem)')
   // en pantallas chicas la historia va adentro del panel, salvo que ya no vuele y no haya panel
@@ -326,7 +354,7 @@ async function empezar() {
     const masa = dato(elegido, 'masa_kg'), largo = dato(elegido, 'envergadura_m')
     const minutos = Math.floor(forma.periodoMin), segundos = Math.floor((forma.periodoMin % 1) * 60)
     $('#n-t').textContent = `${minutos} min ${segundos} s`
-    $('#modelo').textContent = `Starlink ${nombreModelo(dato(elegido, 'tipo'), masa)}${masa ? `, ${numero.format(masa)} kg` : ''}${largo ? ` y ${numero.format(largo)} m de punta a punta` : ''}`
+    $('#modelo').textContent = `Starlink ${nombreModelo(modelo())}${masa ? `, ${numero.format(masa)} kg` : ''}${largo ? ` y ${numero.format(largo)} m de punta a punta` : ''}`
     mostrarCuriosidades()
   }
   function mostrarCuriosidades(dias) {
@@ -348,6 +376,7 @@ async function empezar() {
   addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
     if (e.target.id === 'apodo') { $('#bautizar').hidden = true; $('#adoptar').hidden = false; $('#adoptar').focus({ preventScroll: true }) }
+    else if (parte) cerrarParte()
     else if (quien) soltar()
     else if (!$('#todos').hidden) mostrarEntrada()
   })
@@ -361,6 +390,20 @@ async function empezar() {
     if (i >= 0) $('#etiqueta').textContent = nombres[i]
   }
   mundo.alPasar = i => { if (i !== apuntado) pasarPorArriba(i) }
+  let sobreParte = false
+  mundo.alPasarParte = (cual, x, y) => {
+    if (cual) {
+      pasarPorArriba(-1)
+      $('#etiqueta').textContent = explicar(cual, modelo()).nombre
+      $('#etiqueta').style.transform = `translate(${x}px, ${y}px) translateY(-50%)`
+    }
+    if (cual || sobreParte) {
+      $('#etiqueta').hidden = !cual
+      $('#mundo').classList.toggle('sobre', !!cual)
+    }
+    sobreParte = !!cual
+    $('#etiqueta').classList.toggle('de-parte', sobreParte)
+  }
 
   trabajador.onmessage = ({ data }) => {
     if (data.tipo === 'cuadro') reloj.recibir(data)

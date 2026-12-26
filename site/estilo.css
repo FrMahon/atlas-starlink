@@ -34,6 +34,10 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%
 #modelo { margin-top: .4rem }
 #historia { text-wrap: pretty }
 #respuesta { color: var(--suave); margin-top: .35rem }
+#elegido.con-parte > :not(#nombre, #parte) { display: none } /* mientras se mira una parte, solo eso */
+h3 { margin-top: .5rem; font-size: 1.15rem; font-weight: 600 }
+#parte-texto { min-height: 4.4em; text-wrap: pretty }
+#parte button { margin-right: 1.4rem }
 .acciones { display: flex; flex-wrap: wrap; column-gap: 1.4rem; margin-top: .2rem }
 .independiente { color: var(--suave); font-size: .84rem }
 #numeros a { color: inherit }
@@ -63,6 +67,7 @@ footer::before { background: radial-gradient(38rem 15rem at 0 100%, #03050fe0 20
 
 #etiqueta { position: fixed; left: 0; top: 0; padding-left: 1.2rem; font-size: .92rem; font-weight: 560; pointer-events: none; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; white-space: nowrap }
 #etiqueta::before { content: ''; position: absolute; left: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border: 1.5px solid var(--claro); border-radius: 50% }
+#etiqueta.de-parte::before { display: none }
 
 #numeros { position: fixed; right: max(1.5rem, env(safe-area-inset-right)); top: max(1.4rem, env(safe-area-inset-top)); width: 21rem; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
 #numeros summary { display: none }
