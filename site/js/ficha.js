@@ -17,7 +17,7 @@ const ESTADOS = {
   subiendo: 'Está subiendo hacia su órbita de trabajo.',
   estable: 'Mantiene su altura: está trabajando.',
   bajando: 'Está bajando. Va a terminar quemándose en la atmósfera.',
-  sin_historia: 'Todavía estoy aprendiendo cómo se mueve.',
+  sin_historia: 'Todavía no juntamos suficientes días para saber si sube o baja.',
   sin_datos: 'Hoy no hay datos de su órbita.',
 }
 

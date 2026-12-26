@@ -16,7 +16,7 @@ test('un caído cuenta cuánto vivió y cuándo se quemó, sin altura', () => {
 })
 
 test('sin historia todavía, lo dice', () => {
-  assert.ok(frases({ ...vida, estado: 'sin_historia' }, lanzamiento, HOY).includes('Todavía estoy aprendiendo cómo se mueve.'))
+  assert.ok(frases({ ...vida, estado: 'sin_historia' }, lanzamiento, HOY).includes('Todavía no juntamos suficientes días para saber si sube o baja.'))
 })
 
 test('cuenta de dónde salió, en qué cohete y cuántos hermanos tiene', () => {

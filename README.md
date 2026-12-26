@@ -19,9 +19,12 @@ Proyecto independiente, sin relación con SpaceX.
 - Tocar cada parte del satélite para saber qué es: antenas, láseres, paneles, motor.
 - Ver su velocidad y su altura en vivo, su recorrido de la próxima vuelta y datos curiosos de cada uno: cuántos
   amaneceres ve por día o cuántas veces habría ido a la Luna.
+- Saber cuándo pasa por tu cielo de noche, y para dónde mirar.
 - Encender a los que subieron en el mismo cohete, o a los que están cayendo.
 
 La posición se calcula en el navegador, con el modelo SGP4. La ubicación del visitante no sale de ahí.
+
+![Los láseres resaltados, con su explicación](docs/capturas/2-partes.jpg)
 
 ## El pipeline
 
@@ -71,7 +74,8 @@ npm run build
 python -m http.server 8000 --directory site
 ```
 
-Las pruebas: `python -m pytest` y `npm test`. Para ver los assets en Dagster: `dagster dev -m pipeline.definitions`.
+Las pruebas: `python -m pytest` y `npm test`. El recorrido en un navegador real: `npx playwright install chromium` y
+`npm run test:navegador`. Para ver los assets en Dagster: `dagster dev -m pipeline.definitions`.
 
 CelesTrak pide no bajar los mismos datos más de una vez cada dos horas. Con `ADOPTA_DIA=2026-12-26` se
 vuelve a procesar un día ya bajado sin pedirlo de nuevo.
@@ -80,6 +84,7 @@ vuelve a procesar un día ya bajado sin pedirlo de nuevo.
 
 - Los datos de órbita tienen hasta un día: la posición puede correrse algunos kilómetros.
 - El historial empieza el día de la primera corrida. Hasta juntar algunos días, casi todos figuran sin historia.
+- La hora en que pasa por tu cielo se calcula para los próximos 3 días. Es aproximada: los satélites corrigen su órbita.
 - No predice cuándo ni dónde cae cada satélite.
 - SpaceX no publica planos. Los modelos se armaron mirando el
   [V1.5 expuesto en el California Science Center](https://commons.wikimedia.org/wiki/File:Starlink_v1.5_satellite_California_Science_Center.jpg),
