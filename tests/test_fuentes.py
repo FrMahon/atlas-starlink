@@ -60,3 +60,11 @@ def test_lanzamientos_incremental(servidor, tmp_path, monkeypatch, hay_guardados
     archivos = fuentes.bajar_lanzamientos(tmp_path, hay_guardados)
     assert len(pedidos) == paginas
     assert [a.name for a in archivos] == [f"lanzamientos_{i * 100}.json" for i in range(paginas)]
+
+
+def test_gcat_trae_tambien_el_catalogo_extendido(servidor, tmp_path, monkeypatch):
+    """Los satélites con número desde 100000 están en un archivo aparte."""
+    base, respuestas, pedidos = servidor
+    monkeypatch.setattr(fuentes, "URL_GCAT", base + "/{nombre}")
+    respuestas["/satcat.tsv"] = respuestas["/satcat100k.tsv"] = (200, b"x")
+    assert [a.name for a in fuentes.bajar_gcat(tmp_path)] == ["satcat.tsv", "satcat100k.tsv"]

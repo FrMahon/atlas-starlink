@@ -6,7 +6,9 @@ import urllib.request
 from pathlib import Path
 
 URL_CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json"
-URL_GCAT = "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv"
+URL_GCAT = "https://planet4589.org/space/gcat/tsv/cat/{nombre}"
+# satcat llega hasta el número 69999; los satélites desde el 100000 están en satcat100k
+CATALOGOS_GCAT = ("satcat.tsv", "satcat100k.tsv")
 URL_LANZAMIENTOS = (
     "https://ll.thespacedevs.com/2.3.0/launches/previous/"
     "?lsp__name=SpaceX&limit=100&offset={offset}&mode=detailed"
@@ -43,8 +45,8 @@ def bajar_celestrak(crudo: Path) -> Path:
     return descargar(URL_CELESTRAK, crudo / "starlink.json")
 
 
-def bajar_gcat(crudo: Path) -> Path:
-    return descargar(URL_GCAT, crudo / "satcat.tsv")
+def bajar_gcat(crudo: Path) -> list[Path]:
+    return [descargar(URL_GCAT.format(nombre=nombre), crudo / nombre) for nombre in CATALOGOS_GCAT]
 
 
 def bajar_lanzamientos(crudo: Path, hay_guardados: bool) -> list[Path]:

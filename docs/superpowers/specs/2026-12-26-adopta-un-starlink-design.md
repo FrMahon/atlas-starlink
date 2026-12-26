@@ -30,11 +30,11 @@ Pieza de portafolio de data engineering, original e interactiva para cualquier p
 | Fuente | Aporta | Observado |
 |---|---|---|
 | CelesTrak, `gp.php?GROUP=starlink&FORMAT=json` | Órbita actual | 11.156 satélites, 4,7 MB, solo el presente |
-| GCAT, `satcat.tsv` (planet4589.org) | Nacimiento, estado, reentradas | 19 MB; 1.906 Starlink reentrados; le faltaban 628 de los 11.156, de lanzamientos recientes |
+| GCAT, `satcat.tsv` y `satcat100k.tsv` (planet4589.org) | Nacimiento, estado, reentradas | 1.906 Starlink reentrados en `satcat.tsv`, que termina en el número 69.999; los 628 satélites desde el 100.000 están en `satcat100k.tsv` |
 | Launch Library 2, versión 2.3.0 | Lanzamiento, base, propulsor y número de vuelo | 759 lanzamientos de SpaceX, 8 páginas de 100 |
 
 - El cruce es por designador: los primeros 8 caracteres de `OBJECT_ID` contra `launch_designator`. Los 11.156 encontraron lanzamiento y propulsor.
-- Que GCAT venga atrasado es normal: no descarta el satélite, el dato queda pendiente.
+- GCAT puede venir atrasado con los recién lanzados: no se descarta el satélite, el dato queda pendiente.
 - Pedir cada fuente una vez por corrida, respetar sus límites y citarlas en la página. Confirmar licencias y límites vigentes al implementar.
 
 ## Enfoques
