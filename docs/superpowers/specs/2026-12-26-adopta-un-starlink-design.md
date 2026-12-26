@@ -84,6 +84,6 @@ Umbrales de estado, formato de los archivos publicados, dónde se guarda el hist
 
 ## Agregados del 2026-12-26 (pedidos después de ver el mundo andando)
 
-- **Números:** al seguir un satélite se muestran velocidad, altura, vuelta, energía, inclinación y excentricidad con su fórmula, más el recorrido de la próxima vuelta sobre un mapa plano. Salen de los elementos orbitales y de la posición en vivo (`site/js/numeros.js`).
-- **Modelos:** V1.5, V2 Mini y V3 se dibujan distintos, según el tipo que da GCAT, con las medidas publicadas. Los detalles chicos son aproximados y el tamaño está exagerado.
+- **Números:** al seguir un satélite se muestran velocidad, altura y vuelta, datos curiosos calculados para cada uno (sin fórmulas: el usuario las probó y prefirió esto) y el recorrido de la próxima vuelta sobre un mapa plano. Salen de los elementos orbitales y de la posición en vivo (`site/js/numeros.js`).
+- **Modelos:** V1.5, V2 Mini, V2 Mini para celulares y V3 se dibujan distintos, según el tipo que da GCAT, con las medidas publicadas y mirando fotos e imágenes oficiales. Los detalles chicos son aproximados y el tamaño está exagerado.
 - **Tierra:** imagen de la NASA en mosaicos que se cargan al acercarse, y las nubes reales del día anterior (NASA GIBS, VIIRS). Si las nubes fallan, el pipeline sigue y la Tierra se ve despejada.

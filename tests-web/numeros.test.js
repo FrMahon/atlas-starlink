@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { propagate } from 'satellite.js'
-import { coordenadas, enVivo, orbita, tramos } from '../site/js/numeros.js'
+import { coordenadas, curiosidades, enVivo, orbita, tramos } from '../site/js/numeros.js'
 import { aSatrec, calcular } from '../site/js/orbitas.js'
 
 const muestra = JSON.parse(readFileSync(new URL('../tests/muestras/starlink.json', import.meta.url)))
@@ -15,7 +15,6 @@ test('la órbita cumple la tercera ley de Kepler', () => {
   assert.ok(Math.abs(o.periodoMin - 1440 / 15.31701181) < 1e-9)
   assert.ok(Math.abs(o.a ** 3 * 4 * Math.PI ** 2 / (o.periodoMin * 60) ** 2 - 398600.4418) < 1e-3)
   assert.equal(o.inclinacion, muestra[2].INCLINATION)
-  assert.equal(o.excentricidad, muestra[2].ECCENTRICITY)
 })
 
 test('la velocidad de la fórmula coincide con la que da el modelo de órbitas', () => {
@@ -46,4 +45,23 @@ test('el recorrido se corta donde el mapa da la vuelta', () => {
   const punto = lon => [Math.cos(lon * Math.PI / 180), 0, -Math.sin(lon * Math.PI / 180)]
   const partes = tramos(new Float32Array([170, 178, -178, -170].flatMap(punto)))
   assert.deepEqual(partes.map(t => t.map(([lon]) => Math.round(lon))), [[170, 178], [-178, -170]])
+})
+
+test('los datos curiosos salen de la órbita de cada uno', () => {
+  // 15 vueltas por día: 96 minutos a 7,6 km/s
+  const o = { vueltasPorDia: 15, periodoMin: 96, a: 6945.03, inclinacion: 53 }
+  const texto = curiosidades(o, 300, 1000).join('\n')
+  assert.match(texto, /30 veces más rápido que un avión/)
+  assert.match(texto, /De Buenos Aires a Madrid tardaría 24 minutos/)
+  assert.match(texto, /15 amaneceres por día/)
+  assert.match(texto, /15\.000 vueltas/)
+  assert.match(texto, /851 veces a la Luna y volver/) // 15.000 × 43.637 km ÷ 768.800
+  assert.match(texto, /2,1 toneladas de TNT/)
+})
+
+test('no cuenta lo que no sabe', () => {
+  const o = { vueltasPorDia: 15, periodoMin: 96, a: 6945.03, inclinacion: 97 }
+  const texto = curiosidades(o, null).join('\n')
+  assert.doesNotMatch(texto, /TNT|vueltas|NaN|null|undefined/)
+  assert.doesNotMatch(texto, /amaneceres/) // los que pasan por los polos pueden ir siempre al sol
 })

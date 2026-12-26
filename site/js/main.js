@@ -2,7 +2,7 @@ import { CIUDADES } from './ciudades.js'
 import { armar, leer, limpiarNombre } from './enlace.js'
 import { avisoAtraso, buscar, frases, sinSigla, trazo } from './ficha.js'
 import { crearMundo } from './mundo.js'
-import { coordenadas, enVivo, orbita, tramos } from './numeros.js'
+import { coordenadas, curiosidades, enVivo, orbita, tramos } from './numeros.js'
 import { direccionSol } from './orbitas.js'
 import { crearReloj } from './reloj.js'
 import { nombreModelo } from './satelite.js'
@@ -12,7 +12,7 @@ const numero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 const dia = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const hora = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const decimales = n => new Intl.NumberFormat('es-AR', { minimumFractionDigits: n, maximumFractionDigits: n })
-const uno = decimales(1), dos = decimales(2), tres = decimales(3), cinco = decimales(5)
+const uno = decimales(1), dos = decimales(2)
 const RAPIDO = 60, MINUTOS_CAMINO = 8
 const HERMANOS = '#ffe2a8', CAYENDO = '#ff8a3d'
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -96,7 +96,7 @@ async function empezar() {
     camino = null
     forma = orbita(filas[i], campos)
     mundo.resaltar(null)
-    mundo.seguir(i, dato(i, 'tipo'))
+    mundo.seguir(i, dato(i, 'nombre').endsWith('[DTC]') ? 'celular' : dato(i, 'tipo'))
     mostrarForma()
     pedirCamino()
     pasarPorArriba(-1)
@@ -149,6 +149,7 @@ async function empezar() {
       $('#adoptar').hidden = !$('#bautizar').hidden
       $('#historia').textContent = presentacion() + cerca + frases(vida, todos[nuevo.lanzamiento], hoy()).join(' ')
       dibujarAlturas(vida.alturas)
+      if (elegido !== null && vida.nacimiento) mostrarCuriosidades((Date.now() - Date.parse(vida.nacimiento)) / 864e5)
     } catch (error) {
       console.warn(error)
       if (quien === nuevo) $('#historia').textContent = presentacion() + cerca + (elegido === null ? 'No encontramos este satélite. Puede que el link esté mal copiado.' : 'No pudimos cargar su historia. Probá de nuevo en un rato.')
@@ -325,20 +326,20 @@ async function empezar() {
     const masa = dato(elegido, 'masa_kg'), largo = dato(elegido, 'envergadura_m')
     const minutos = Math.floor(forma.periodoMin), segundos = Math.floor((forma.periodoMin % 1) * 60)
     $('#n-t').textContent = `${minutos} min ${segundos} s`
-    $('#n-i').textContent = `${dos.format(forma.inclinacion)}°`
-    $('#n-x').textContent = cinco.format(forma.excentricidad)
     $('#modelo').textContent = `Starlink ${nombreModelo(dato(elegido, 'tipo'), masa)}${masa ? `, ${numero.format(masa)} kg` : ''}${largo ? ` y ${numero.format(largo)} m de punta a punta` : ''}`
-    $('#constantes').textContent = `μ = 398.600 km³/s², la gravedad de la Tierra. R = 6.378 km, su radio. a = ${numero.format(forma.a)} km, el radio medio de la órbita. El satélite está dibujado mucho más grande de lo que es.${masa ? ` Esa energía es la de ${uno.format(masa * 398600.4418e6 / forma.a / 2 / 4.184e9)} toneladas de TNT.` : ''}`
+    mostrarCuriosidades()
+  }
+  function mostrarCuriosidades(dias) {
+    $('#curiosidades').replaceChildren(...curiosidades(forma, dato(elegido, 'masa_kg'), dias).map(texto => Object.assign(document.createElement('li'), { textContent: texto })))
   }
   function mostrarNumeros() {
     const posicion = mundo.posicion(elegido)
     if (Math.hypot(...posicion) < .5) return void ($('#vuelo').textContent = 'No pudimos calcular dónde está.')
-    const { h, v, lat, lon } = enVivo(forma, posicion), masa = dato(elegido, 'masa_kg')
+    const { h, v, lat, lon } = enVivo(forma, posicion)
     $('#vuelo').textContent = `Va a ${numero.format(v * 3600)} km/h, a ${numero.format(h)} km de altura`
     if (!$('#numeros').open) return
-    $('#n-v').textContent = `${tres.format(v)} km/s`
+    $('#n-v').textContent = `${dos.format(v)} km por segundo`
     $('#n-h').textContent = `${uno.format(h)} km`
-    $('#n-e').textContent = masa ? `${uno.format(masa * (v * 1000) ** 2 / 2 / 1e9)} GJ` : 'sin dato'
     $('#n-p').textContent = coordenadas(lat, lon)
     $('#aca').setAttribute('cx', lon)
     $('#aca').setAttribute('cy', -lat)

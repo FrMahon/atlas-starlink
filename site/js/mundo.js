@@ -122,6 +122,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const pintor = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   pintor.setPixelRatio(Math.min(devicePixelRatio, 2))
   pintor.setClearColor('#03050f')
+  pintor.shadowMap.enabled = true // solo el satélite que se sigue hace sombra, y sobre sí mismo
   const escena = new THREE.Scene()
   const camara = new THREE.PerspectiveCamera(40, 1, .002, 90)
 
@@ -130,7 +131,9 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const tierra = crearTierra(sol, { chico, anisotropia: Math.min(pintor.capabilities.getMaxAnisotropy(), 8) })
   escena.add(tierra.grupo)
   const cielo = crearCielo(), astro = crearSol(), luzSol = new THREE.DirectionalLight('#fff4e0', 3.6)
-  escena.add(cielo, astro, luzSol)
+  luzSol.castShadow = true
+  luzSol.shadow.mapSize.setScalar(chico ? 1024 : 2048)
+  escena.add(cielo, astro, luzSol, luzSol.target)
   escena.environment = crearReflejos(pintor)
 
   // ---- Flota: un punto y una estela por satélite
@@ -286,16 +289,19 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       const suelo = modelo.position.clone().normalize().multiplyScalar(1.0004), claridad = luz[seguido]
       plomada.geometry.attributes.position.copyArray([...modelo.position.toArray(), ...suelo.toArray()])
       plomada.geometry.attributes.position.needsUpdate = true
+      plomada.visible = cercana.position.length() > modelo.userData.radio // muy de cerca, tapa el modelo
       pie.position.copy(suelo)
       pie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), suelo.normalize())
       // en la sombra de la Tierra se apaga, sin desaparecer
       luzSol.intensity = 3.6 * claridad
+      luzSol.target.position.copy(modelo.position)
+      luzSol.position.copy(sol.value).multiplyScalar(modelo.userData.radio * 3).add(modelo.position)
       const deDia = THREE.MathUtils.smoothstep(suelo.dot(sol.value), -.25, .35)
       escena.environmentIntensity = .32 + .68 * deDia
       escena.environmentRotation.setFromQuaternion(marco)
       // por debajo del satélite se puede pasar mientras la cámara no toque el suelo
       giroCercano.maxPolarAngle = Math.PI / 2 + Math.asin(Math.min((modelo.position.length() - 1.012) / cercana.position.length(), .93))
-      camara.position.copy(cercana.position).applyQuaternion(marco).add(modelo.position)
+      camara.position.copy(cercana.position).add(new THREE.Vector3(0, modelo.userData.centro, 0)).applyQuaternion(marco).add(modelo.position)
       camara.quaternion.multiplyQuaternions(marco, cercana.quaternion)
     }
     // en pantallas anchas el satélite se corre a la izquierda para dejarle lugar a los números
@@ -330,7 +336,6 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       comunes.mezcla.value = mezcla
       sol.value.set(...direccionSol)
       astro.position.copy(sol.value).multiplyScalar(45)
-      luzSol.position.copy(sol.value)
       cielo.rotation.y = Math.atan2(-sol.value.z, sol.value.x) // las estrellas acompañan al sol, no al suelo
       camino.material.uniforms.ahora.value = minutosDelCamino
       moverCamara()
@@ -354,8 +359,12 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       if (modelo) escena.remove(modelo)
       modelo = crearSatelite(tipo)
       escena.add(modelo)
-      cercana.position.copy(DESDE).multiplyScalar(modelo.userData.radio * 2.7 + .018)
-      giroCercano.minDistance = modelo.userData.radio * .9 + .006
+      cercana.position.copy(DESDE).multiplyScalar(modelo.userData.radio * 2.5 + .008)
+      giroCercano.minDistance = modelo.userData.radio * .22 + .003
+      const { camera: ojo } = luzSol.shadow, { radio } = modelo.userData
+      Object.assign(ojo, { left: -radio, right: radio, top: radio, bottom: -radio, near: radio, far: radio * 5 })
+      ojo.updateProjectionMatrix()
+      luzSol.shadow.normalBias = radio * .0012
       plomada.visible = pie.visible = true
       elegido.fill(0)
       elegido[i] = 1

@@ -36,7 +36,6 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%
 #respuesta { color: var(--suave); margin-top: .35rem }
 .acciones { display: flex; flex-wrap: wrap; column-gap: 1.4rem; margin-top: .2rem }
 .independiente { color: var(--suave); font-size: .84rem }
-#numeros > p:last-child { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4 }
 #numeros a { color: inherit }
 #alturas { width: 15rem; margin-top: .5rem; pointer-events: auto }
 #alturas svg { background: none; overflow: visible }
@@ -67,9 +66,10 @@ footer::before { background: radial-gradient(38rem 15rem at 0 100%, #03050fe0 20
 
 #numeros { position: fixed; right: max(1.5rem, env(safe-area-inset-right)); top: max(1.4rem, env(safe-area-inset-top)); width: 21rem; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
 #numeros summary { display: none }
-dl > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.35rem }
-dt { color: var(--suave); display: flex; align-items: center; gap: .6rem }
-math { font-size: .92rem; color: #d3dcee }
+dl > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 1.9rem }
+dt { color: var(--suave) }
+#curiosidades { list-style: none; padding: 0; margin-top: .9rem }
+#curiosidades li { margin-top: .45rem; line-height: 1.4; text-wrap: pretty }
 dd { margin: 0; font-weight: 560; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
 figure { margin-top: .9rem }
 svg { background: #070c18; display: block; width: 100%; overflow: hidden; border-radius: 3px }
@@ -77,7 +77,7 @@ svg image { opacity: .5 }
 .grilla { stroke: #a3b1cd; stroke-width: .5; opacity: .3; fill: none }
 #recorrido { stroke: var(--rosa); stroke-width: 1.8; fill: none; stroke-linejoin: round }
 #aca { fill: var(--rosa); stroke: #fff; stroke-width: 1.2 }
-figcaption, #constantes { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4; text-wrap: pretty }
+figcaption, #numeros > p { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4; text-wrap: pretty }
 
 @media (max-width: 60rem), (max-height: 44rem) {
   #numeros { width: min(21rem, calc(100vw - 3rem)); max-height: calc(100dvh - 3rem); overflow-y: auto; overscroll-behavior: contain; z-index: 2 }

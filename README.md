@@ -16,7 +16,8 @@ Proyecto independiente, sin relación con SpaceX.
 
 - Adoptar el más cercano a tu ubicación o a una ciudad, ponerle nombre y compartirlo con un link.
 - Tocar cualquier satélite y volar con él. El modelo cambia según sea V1, V2 Mini o V3.
-- Ver sus números en vivo con la fórmula de cada uno, y su recorrido de la próxima vuelta.
+- Ver su velocidad y su altura en vivo, su recorrido de la próxima vuelta y datos curiosos de cada uno: cuántos
+  amaneceres ve por día o cuántas veces habría ido a la Luna.
 - Encender a los que subieron en el mismo cohete, o a los que están cayendo.
 
 La posición se calcula en el navegador, con el modelo SGP4. La ubicación del visitante no sale de ahí.
@@ -79,8 +80,11 @@ vuelve a procesar un día ya bajado sin pedirlo de nuevo.
 - Los datos de órbita tienen hasta un día: la posición puede correrse algunos kilómetros.
 - El historial empieza el día de la primera corrida. Hasta juntar algunos días, casi todos figuran sin historia.
 - No predice cuándo ni dónde cae cada satélite.
-- SpaceX no publica planos: las medidas generales son las conocidas y los detalles chicos, aproximados. En
-  la escena el satélite está muy agrandado.
+- SpaceX no publica planos. Los modelos se armaron mirando el
+  [V1.5 expuesto en el California Science Center](https://commons.wikimedia.org/wiki/File:Starlink_v1.5_satellite_California_Science_Center.jpg)
+  y las [imágenes de SpaceX que reproduce eoPortal](https://www.eoportal.org/satellite-missions/starlink), sin copiar
+  ninguna. El lugar de las piezas chicas y la forma del V3 son aproximados. En la escena el satélite está muy
+  agrandado.
 
 ## Fuentes y licencias
 
