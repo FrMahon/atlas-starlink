@@ -1,0 +1,17 @@
+// Corre aparte para que calcular miles de órbitas no trabe la pantalla.
+import { aSatrec, calcular, masCercano } from './orbitas.js'
+
+let satrecs = []
+
+onmessage = ({ data }) => {
+  if (data.tipo === 'flota') {
+    satrecs = data.filas.map(fila => aSatrec(fila, data.campos))
+  } else if (data.tipo === 'cuadro') {
+    const posiciones = new Float32Array(satrecs.length * 3)
+    const luz = new Float32Array(satrecs.length)
+    calcular(satrecs, new Date(data.t), posiciones, luz)
+    postMessage({ tipo: 'cuadro', pedido: data.pedido, t: data.t, posiciones, luz }, [posiciones.buffer, luz.buffer])
+  } else if (data.tipo === 'cercano') {
+    postMessage({ tipo: 'cercano', resultado: masCercano(satrecs, new Date(data.t), data.lat, data.lon) })
+  }
+}

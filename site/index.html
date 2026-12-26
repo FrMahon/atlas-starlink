@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adoptá un Starlink</title>
+<meta name="description" content="Encontrá el satélite Starlink que te está pasando más cerca, ponele nombre y seguí su vida.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#050818">
+<link rel="preload" href="datos/flota.json" as="fetch" crossorigin>
+<link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="build/main.js"></script>
+</head>
+<body>
+<canvas id="mundo" aria-label="La Tierra vista desde el espacio, con los satélites Starlink moviéndose alrededor"></canvas>
+
+<main>
+  <section id="entrada">
+    <h1>Adoptá un Starlink</h1>
+    <p id="cuantos">Buscando dónde están los satélites…</p>
+  </section>
+</main>
+
+<div id="tiempo" role="group" aria-label="Velocidad del tiempo">
+  <output id="reloj"></output>
+  <div class="velocidades">
+    <label><input type="radio" name="velocidad" value="0"><span>Pausa</span></label>
+    <label><input type="radio" name="velocidad" value="1"><span>Real</span></label>
+    <label><input type="radio" name="velocidad" value="10"><span>10 veces</span></label>
+    <label><input type="radio" name="velocidad" value="60" checked><span>60 veces</span></label>
+  </div>
+  <button type="button" id="ahora">Volver a ahora</button>
+</div>
+</body>
+</html>

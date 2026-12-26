@@ -1,0 +1,60 @@
+// Cálculo puro, sin pantalla. La escena queda fija a la Tierra: radio 1, y hacia el polo norte.
+import {
+  degreesToRadians, ecfToLookAngles, eciToEcf, gstime, jday, json2satrec, propagate, shadowFraction, sunPos,
+} from 'satellite.js'
+
+export const RADIO_KM = 6378.137
+const ELEVACION_MINIMA = 25
+
+const aEscena = ({ x, y, z }) => [x, z, -y]
+
+export function lugar(lat, lon) {
+  const a = degreesToRadians(lat), o = degreesToRadians(lon)
+  return aEscena({ x: Math.cos(a) * Math.cos(o), y: Math.cos(a) * Math.sin(o), z: Math.sin(a) })
+}
+
+export function aSatrec(fila, campos) {
+  const datos = Object.fromEntries(campos.map((campo, i) => [campo, fila[i]]))
+  // el cálculo de la posición no usa estas dos, pero la librería las pide
+  return json2satrec({ ...datos, NORAD_CAT_ID: datos.norad, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0 })
+}
+
+function posicion(satrec, fecha) {
+  const p = propagate(satrec, fecha)?.position
+  return p && Number.isFinite(p.x + p.y + p.z) ? p : null
+}
+
+export function direccionSol(fecha) {
+  const p = aEscena(eciToEcf(sunPos(jday(fecha)).rsun, gstime(fecha)))
+  const largo = Math.hypot(...p)
+  return p.map(v => v / largo)
+}
+
+/** Llena posiciones (3 por satélite) y luz (1 = al sol, 0 = en la sombra). Lo incalculable va al centro de la Tierra. */
+export function calcular(satrecs, fecha, posiciones, luz) {
+  const giro = gstime(fecha)
+  const sol = sunPos(jday(fecha)).rsun
+  satrecs.forEach((satrec, i) => {
+    const p = posicion(satrec, fecha)
+    posiciones.set(p ? aEscena(eciToEcf(p, giro)).map(v => v / RADIO_KM) : [0, 0, 0], i * 3)
+    luz[i] = p ? 1 - shadowFraction(sol, p) : 0
+  })
+}
+
+/** El más cercano entre los que se ven altos en el cielo; si no hay ninguno alto, el más cercano de todos. */
+export function masCercano(satrecs, fecha, lat, lon) {
+  const giro = gstime(fecha)
+  const desde = { latitude: degreesToRadians(lat), longitude: degreesToRadians(lon), height: 0 }
+  let mejor = null
+  satrecs.forEach((satrec, indice) => {
+    const p = posicion(satrec, fecha)
+    if (!p) return
+    const { elevation, rangeSat: distanciaKm } = ecfToLookAngles(desde, eciToEcf(p, giro))
+    const elevacion = elevation * 180 / Math.PI
+    const alto = elevacion >= ELEVACION_MINIMA
+    if (!mejor || (alto && !mejor.alto) || (alto === mejor.alto && distanciaKm < mejor.distanciaKm)) {
+      mejor = { indice, distanciaKm, elevacion, alto }
+    }
+  })
+  return mejor && { indice: mejor.indice, distanciaKm: mejor.distanciaKm, elevacion: mejor.elevacion }
+}

@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild site/js/main.js site/js/trabajador.js --bundle --minify --format=esm --target=es2022 --outdir=site/build",
-    "test": "node --test site/tests/*.test.js"
+    "build": "esbuild site/js/main.js site/js/trabajador.js --bundle --minify --format=esm --target=es2022 --external:node:* --outdir=site/build",
+    "test": "cd tests-web && node --test"
   },
   "dependencies": {
     "satellite.js": "7.2.0",
