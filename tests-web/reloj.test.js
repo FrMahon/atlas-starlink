@@ -3,14 +3,14 @@ import { test } from 'node:test'
 import { crearReloj } from '../site/js/reloj.js'
 
 function armar() {
-  const pedidos = [], pares = []
+  const pedidos = [], pares = [], compu = { hora: 1000 }
   const reloj = crearReloj({
     pedirCuadro: (t, pedido) => pedidos.push({ t, pedido }),
     alCambiar: (a, b) => pares.push([a.t, b.t]),
-    ahora: () => 1000,
+    ahora: () => compu.hora,
   })
   reloj.reiniciar()
-  return { reloj, pedidos, pares, responder: () => reloj.recibir(pedidos.shift()) }
+  return { reloj, pedidos, pares, compu, responder: () => reloj.recibir(pedidos.shift()) }
 }
 const PASO = 60 * 2000
 
@@ -47,12 +47,12 @@ test('al cambiar la velocidad descarta lo viejo y sigue desde el mismo momento',
   responder(); responder()
   reloj.avanzar(1000)
   const viejo = pedidos.shift()
-  reloj.velocidad = 1
+  reloj.velocidad = 10
   assert.equal(reloj.avanzar(16), null)
   reloj.recibir(viejo)
   assert.equal(pares.length, 1)
   responder(); responder()
-  assert.deepEqual(pares.at(-1), [1000 + 60000, 1000 + 60000 + 2000])
+  assert.deepEqual(pares.at(-1), [1000 + 60000, 1000 + 60000 + 20000])
 })
 
 test('volver a ahora usa la hora real y velocidad real', () => {
@@ -61,4 +61,25 @@ test('volver a ahora usa la hora real y velocidad real', () => {
   reloj.volverAAhora()
   assert.equal(reloj.t, 1000)
   assert.equal(reloj.velocidad, 1)
+})
+
+test('en vivo sigue la hora de la compu aunque la pantalla se dibuje a los saltos', () => {
+  const { reloj, pedidos, compu, responder } = armar()
+  reloj.volverAAhora()
+  for (let i = 0; i < 6 && pedidos.length; i++) responder()
+  compu.hora += 1000
+  assert.equal(reloj.avanzar(250), 0.5) // pasó un segundo, aunque el cuadro diga 250 ms
+  assert.equal(reloj.t, 2000)
+})
+
+test('en vivo, después de una pestaña dormida, vuelve al presente', () => {
+  const { reloj, pedidos, pares, compu, responder } = armar()
+  reloj.volverAAhora()
+  for (let i = 0; i < 6 && pedidos.length; i++) responder()
+  compu.hora += 3_600_000
+  reloj.avanzar(250)
+  for (let i = 0; i < 6 && pedidos.length; i++) responder()
+  assert.equal(pares.at(-1)[0], compu.hora)
+  assert.equal(reloj.avanzar(16), 0)
+  assert.equal(reloj.t, compu.hora)
 })

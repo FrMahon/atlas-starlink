@@ -35,9 +35,15 @@ export function crearReloj({ pedirCuadro, alCambiar, ahora = Date.now, velocidad
 
     /** Avanza el tiempo. Devuelve cuánto va entre los dos cuadros, de 0 a 1, o null si todavía no hay. */
     avanzar(msReales) {
+      const enVivo = velocidad === 1
+      if (enVivo) t = ahora()
       if (!b) return null
-      t += velocidad * msReales
+      if (!enVivo) t += velocidad * msReales
       if (t >= b.t && siguiente) rotar()
+      if (enVivo && t > b.t + paso()) { // la pestaña estuvo dormida: se vuelve a pedir desde el presente
+        reiniciar()
+        return null
+      }
       if (t > b.t) t = b.t // el cálculo se atrasó: mejor esperar que saltar
       return (t - a.t) / (b.t - a.t)
     },
