@@ -10,7 +10,7 @@ from pipeline.controles import Control
 
 CAMPOS = [
     "norad", "nombre", "lanzamiento", "estado", "EPOCH", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION",
-    "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR",
+    "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "tipo", "masa_kg", "envergadura_m",
 ]
 
 
@@ -26,13 +26,15 @@ def _filas(con, consulta: str) -> list[dict]:
     return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
 
 
-def publicar(con, destino: Path, hoy: date, controles: list[Control]) -> None:
+def publicar(con, destino: Path, hoy: date, controles: list[Control], nubes: Path | None = None) -> None:
     nuevo, viejo = (destino.with_name(destino.name + sufijo) for sufijo in (".nuevo", ".viejo"))
     for carpeta in (nuevo, viejo):
         shutil.rmtree(carpeta, ignore_errors=True)
     (nuevo / "vidas").mkdir(parents=True)
     try:
-        _escribir_todo(con, nuevo, hoy, controles)
+        _escribir_todo(con, nuevo, hoy, controles, nubes)
+        if nubes:
+            shutil.copyfile(nubes, nuevo / "nubes.webp")
     except BaseException:
         shutil.rmtree(nuevo, ignore_errors=True)
         raise
@@ -42,12 +44,12 @@ def publicar(con, destino: Path, hoy: date, controles: list[Control]) -> None:
     shutil.rmtree(viejo, ignore_errors=True)
 
 
-def _escribir_todo(con, carpeta: Path, hoy: date, controles: list[Control]) -> None:
+def _escribir_todo(con, carpeta: Path, hoy: date, controles: list[Control], nubes: Path | None) -> None:
     flota = con.execute(
         """
         select o.norad, o.nombre, o.lanzamiento, s.estado, strftime(o.epoca, '%Y-%m-%dT%H:%M:%S.%f'),
                o.MEAN_MOTION, o.ECCENTRICITY, o.INCLINATION, o.RA_OF_ASC_NODE, o.ARG_OF_PERICENTER,
-               o.MEAN_ANOMALY, o.BSTAR
+               o.MEAN_ANOMALY, o.BSTAR, s.tipo, s.masa_kg, s.envergadura_m
         from orbitas o join satelites s using (norad)
         order by o.norad
         """
@@ -96,5 +98,6 @@ def _escribir_todo(con, carpeta: Path, hoy: date, controles: list[Control]) -> N
     dias = con.execute("select count(distinct dia) from fotos").fetchone()[0]
     _escribir(carpeta / "resumen.json", {
         "generado": hoy, "en_orbita": en_orbita, "bajando": bajando, "reentrados": reentrados,
-        "dias_de_historia": dias, "controles": [asdict(control) for control in controles],
+        "dias_de_historia": dias,
+        "nubes": nubes.stem.removeprefix("nubes-") if nubes else None, "controles": [asdict(control) for control in controles],
     })

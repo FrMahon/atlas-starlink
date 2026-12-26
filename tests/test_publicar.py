@@ -42,7 +42,7 @@ def test_flota(listo):
         "norad": 44714, "nombre": "STARLINK-1008", "lanzamiento": "2019-074", "estado": "bajando",
         "EPOCH": "2026-12-25T05:26:41.610336", "MEAN_MOTION": 15.7420909, "ECCENTRICITY": 0.0003997,
         "INCLINATION": 53.1421, "RA_OF_ASC_NODE": 215.1578, "ARG_OF_PERICENTER": 114.2537,
-        "MEAN_ANOMALY": 245.89, "BSTAR": 0.00098133,
+        "MEAN_ANOMALY": 245.89, "BSTAR": 0.00098133, "tipo": "v1", "masa_kg": 260, "envergadura_m": 9.0,
     }
 
 
@@ -76,7 +76,7 @@ def test_resumen(listo):
     con, salida = listo
     modulo.publicar(con, salida, HOY, CONTROLES)
     assert leer(salida / "resumen.json") == {
-        "generado": "2026-12-26", "en_orbita": 5, "bajando": 1, "reentrados": 1, "dias_de_historia": 2,
+        "generado": "2026-12-26", "en_orbita": 5, "bajando": 1, "reentrados": 1, "dias_de_historia": 2, "nubes": None,
         "controles": [{"nombre": "cantidad", "ok": True, "grave": True, "detalle": "5 satélites"}],
     }
 
@@ -107,3 +107,13 @@ def test_un_designador_raro_no_se_vuelve_ruta(listo):
     modulo.publicar(con, salida, HOY, CONTROLES)
     assert not (salida.parent / "x.json").exists()
     assert sorted(a.stem for a in (salida / "vidas").iterdir()) == ["2019-074", "2024-150"]
+
+
+def test_suma_las_nubes_si_estan(listo, tmp_path):
+    con, salida = listo
+    nubes = tmp_path / "nubes"
+    nubes.mkdir()
+    (nubes / "nubes-2026-12-25.webp").write_bytes(b"x")
+    modulo.publicar(con, salida, HOY, CONTROLES, nubes / "nubes-2026-12-25.webp")
+    assert (salida / "nubes.webp").read_bytes() == b"x"
+    assert leer(salida / "resumen.json")["nubes"] == "2026-12-25"

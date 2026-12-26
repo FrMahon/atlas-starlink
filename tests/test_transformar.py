@@ -36,11 +36,11 @@ def test_catalogo(con, muestras):
     filas = con.sql("select * from catalogo order by norad").fetchall()
     # quedan afuera la etapa de cohete de 1957 y el Starlink sin número de catálogo
     assert filas == [
-        (44713, "STARLINK-1007", "2019-074", date(2019, 11, 11), "R", date(2024, 10, 2)),
-        (44714, "STARLINK-1008", "2019-074", date(2019, 11, 11), "O", None),
-        (60583, "STARLINK-31844", "2024-150", date(2024, 8, 20), "O", None),
-        (60584, "STARLINK-32204", "2024-150", date(2024, 8, 20), "O", None),
-        (100001, "STARLINK-38128", "2026-160", date(2026, 7, 14), "O", None),
+        (44713, "STARLINK-1007", "2019-074", date(2019, 11, 11), "R", date(2024, 10, 2), "v1", 260, 9.0),
+        (44714, "STARLINK-1008", "2019-074", date(2019, 11, 11), "O", None, "v1", 260, 9.0),
+        (60583, "STARLINK-31844", "2024-150", date(2024, 8, 20), "O", None, "v2", 730, 29.0),
+        (60584, "STARLINK-32204", "2024-150", date(2024, 8, 20), "O", None, "v2", 730, 29.0),
+        (100001, "STARLINK-38128", "2026-160", date(2026, 7, 14), "O", None, "v2", 575, 29.0),
     ]
 
 

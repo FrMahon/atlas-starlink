@@ -2,45 +2,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { lugar } from './orbitas.js'
+import { crearSatelite } from './satelite.js'
+import { crearTierra } from './tierra.js'
 
 const ROSA = '#ff5c7c'
 const ESTELA_LEJOS_MS = 16_000, ESTELA_CERCA_MS = 45_000 // cuánto de lo recorrido muestra cada estela
 const vec = (lat, lon) => new THREE.Vector3(...lugar(lat, lon))
 const suavizar = k => k * k * k * (k * (k * 6 - 15) + 10)
-
-const VERTICE_TIERRA = /* glsl */ `
-  varying vec2 vUv; varying vec3 vMundo;
-  void main() { vUv = uv; vMundo = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`
-
-const FRAGMENTO_TIERRA = /* glsl */ `
-  uniform sampler2D dia, noche; uniform vec3 sol; varying vec2 vUv; varying vec3 vMundo;
-  void main() {
-    vec3 n = normalize(vMundo), mira = normalize(cameraPosition - vMundo);
-    float alto = dot(n, sol);                       // 1: mediodía, 0: horizonte, -1: medianoche
-    vec3 d = texture2D(dia, vUv).rgb;
-    float agua = smoothstep(.05, .1, d.b - d.r);
-    float brillo = pow(max(dot(reflect(-sol, n), mira), 0.), 42.) * agua * smoothstep(0., .3, alto);
-    vec3 suelo = d * 1.2 * (.08 + 1.2 * max(alto, 0.)) + brillo * vec3(1., .82, .6) * .55;
-    vec3 luces = texture2D(noche, vUv).rgb;
-    float ciudad = smoothstep(.05, .7, max(luces.r, luces.g));
-    vec3 deNoche = vec3(.002, .004, .012) + d * vec3(.012, .02, .045) + ciudad * vec3(1.4, .9, .48);
-    vec3 color = mix(deNoche, suelo, smoothstep(-.1, .2, alto));
-    // el aire se ve de canto: azul de día, cobrizo donde está amaneciendo o anocheciendo
-    float canto = pow(1. - max(dot(n, mira), 0.), 4.);
-    vec3 aire = mix(vec3(.95, .4, .2), vec3(.28, .55, 1.), smoothstep(-.06, .16, alto));
-    gl_FragColor = vec4(color + aire * canto * smoothstep(-.18, .25, alto) * .8, 1.);
-    #include <colorspace_fragment>
-  }`
-
-const FRAGMENTO_AIRE = /* glsl */ `
-  uniform vec3 sol; varying vec3 vMundo;
-  void main() {
-    vec3 n = normalize(vMundo);
-    float borde = pow(max(-dot(n, normalize(cameraPosition - vMundo)), 0.), 3.2);
-    float claro = smoothstep(-.3, .35, dot(n, sol));
-    gl_FragColor = vec4(mix(vec3(.9, .38, .22), vec3(.28, .55, 1.), claro), borde * claro * 2.2);
-    #include <colorspace_fragment>
-  }`
 
 // Entre dos cuadros se avanza por el arco, no por la recta: así la altura no sube y baja.
 const EN_ORBITA = /* glsl */ `
@@ -61,7 +29,7 @@ const VERTICE_FLOTA = /* glsl */ `
     vColor.a *= aparecer;
     float tam = 3.2 * clamp(2.4 / -p.z, .75, 2.6);
     // de lejos, el elegido lleva un aro; de cerca lo reemplaza el modelo
-    if (elegido > .5) { vColor = vec4(1., .11, .2, smoothstep(.25, .7, -p.z)); tam = 17.; }
+    if (elegido > .5) { vColor = vec4(1., .11, .2, smoothstep(.35, .9, -p.z)); tam = 17.; }
     gl_PointSize = escala * tam;
   }`
 
@@ -127,33 +95,22 @@ function crearSol() {
   return sprite
 }
 
-/** Un Starlink simplificado: cuerpo chato y un panel solar largo. No está a escala. */
-function crearModelo() {
-  const lienzo = Object.assign(document.createElement('canvas'), { width: 256, height: 1024 })
-  const pincel = lienzo.getContext('2d')
-  pincel.fillStyle = '#b9c4da'
-  pincel.fillRect(0, 0, 256, 1024)
-  for (let y = 0; y < 32; y++) {
-    for (let x = 0; x < 8; x++) {
-      pincel.fillStyle = (x + y * 3) % 5 ? '#20376f' : '#294384'
-      pincel.fillRect(x * 32 + 1, y * 32 + (y % 8 ? 1 : 5), 30, y % 8 ? 30 : 26)
-    }
-  }
-  const celdas = new THREE.CanvasTexture(lienzo)
-  celdas.colorSpace = THREE.SRGBColorSpace
-  celdas.anisotropy = 8
-
-  const modelo = new THREE.Group()
-  const caja = (medidas, posicion, material) => {
-    const pieza = new THREE.Mesh(new THREE.BoxGeometry(...medidas), new THREE.MeshStandardMaterial(material))
-    pieza.position.set(...posicion)
-    modelo.add(pieza)
-  }
-  caja([.0044, .0005, .009], [0, 0, 0], { color: '#eef1f6', metalness: .3, roughness: .45 })
-  caja([.0004, .002, .0004], [0, .001, .0036], { color: '#c9d0dc', metalness: .5, roughness: .4 })
-  caja([.0042, .0168, .00014], [0, .0102, .0036], { map: celdas, metalness: .35, roughness: .35, emissive: '#101c3c' })
-  modelo.visible = false
-  return modelo
+/** Lo que se refleja en el metal del satélite: negro arriba, el azul de la Tierra abajo. */
+function crearReflejos(pintor) {
+  const escena = new THREE.Scene()
+  escena.add(new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 v; void main() {
+      float y = normalize(v).y;
+      vec3 tierra = mix(vec3(.5, .72, 1.15), vec3(.12, .26, .5), smoothstep(-.25, -1., y));
+      gl_FragColor = vec4(mix(tierra, vec3(.012, .015, .025), smoothstep(-.34, -.2, y)), 1.);
+    }`,
+  })))
+  const generador = new THREE.PMREMGenerator(pintor)
+  const { texture } = generador.fromScene(escena, .02)
+  generador.dispose()
+  return texture
 }
 
 export function crearMundo(canvas, cantidad, { chico = false, quieto = false } = {}) {
@@ -161,27 +118,15 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   pintor.setPixelRatio(Math.min(devicePixelRatio, 2))
   pintor.setClearColor('#03050f')
   const escena = new THREE.Scene()
-  const camara = new THREE.PerspectiveCamera(40, 1, .004, 90)
+  const camara = new THREE.PerspectiveCamera(40, 1, .002, 90)
 
   // ---- Tierra, sol y estrellas
   const sol = { value: new THREE.Vector3(1, 0, 0) }
-  const cargador = new THREE.TextureLoader()
-  const textura = nombre => {
-    const t = cargador.load(`img/${nombre}-${chico ? 'chica' : 'grande'}.webp`)
-    t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = 8
-    return { value: t }
-  }
-  escena.add(new THREE.Mesh(
-    new THREE.SphereGeometry(1, 160, 80),
-    new THREE.ShaderMaterial({ vertexShader: VERTICE_TIERRA, fragmentShader: FRAGMENTO_TIERRA, uniforms: { dia: textura('dia'), noche: textura('noche'), sol } }),
-  ))
-  escena.add(new THREE.Mesh(
-    new THREE.SphereGeometry(1.05, 96, 48),
-    new THREE.ShaderMaterial({ vertexShader: VERTICE_TIERRA, fragmentShader: FRAGMENTO_AIRE, uniforms: { sol }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-  ))
-  const cielo = crearCielo(), astro = crearSol(), luzSol = new THREE.DirectionalLight('#fff4e0', 3.4)
-  escena.add(cielo, astro, luzSol, new THREE.AmbientLight('#7f9ad8', .5))
+  const tierra = crearTierra(sol, { chico, anisotropia: Math.min(pintor.capabilities.getMaxAnisotropy(), 8) })
+  escena.add(tierra.grupo)
+  const cielo = crearCielo(), astro = crearSol(), luzSol = new THREE.DirectionalLight('#fff4e0', 3.6)
+  escena.add(cielo, astro, luzSol)
+  escena.environment = crearReflejos(pintor)
 
   // ---- Flota: un punto y una estela por satélite
   const comunes = { mezcla: { value: 0 }, cola: { value: 0 }, escala: { value: 1 }, aparecer: { value: quieto ? 1 : 0 } }
@@ -202,10 +147,17 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const flota = new THREE.Points(puntos, material(VERTICE_FLOTA, FRAGMENTO_FLOTA))
   const cometas = new THREE.LineSegments(estelas, material(VERTICE_ESTELA, FRAGMENTO_COLOR))
   const camino = new THREE.Line(new THREE.BufferGeometry(), material(VERTICE_CAMINO, FRAGMENTO_COLOR, { ahora: { value: 0 } }))
-  const modelo = crearModelo()
+  let modelo = null
+  // la plomada: una recta del satélite al suelo, para ver la altura
+  const plomada = new THREE.Line(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)),
+    new THREE.LineBasicMaterial({ color: '#dfe8fa', transparent: true, opacity: .55 }))
+  const pie = new THREE.Mesh(new THREE.RingGeometry(.0016, .0024, 32), new THREE.MeshBasicMaterial({ color: '#dfe8fa', side: THREE.DoubleSide, transparent: true, opacity: .8 }))
+  plomada.frustumCulled = false
+  plomada.visible = pie.visible = false
   camino.visible = false
   for (const objeto of [flota, cometas, camino]) objeto.frustumCulled = false
-  escena.add(cometas, camino, flota, modelo)
+  escena.add(cometas, camino, flota, plomada, pie)
 
   // ---- El hilo entre la casa y el satélite
   const hilo = new THREE.Mesh(new THREE.CylinderGeometry(.0009, .0009, 1, 6).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: ROSA, transparent: true, opacity: .85 }))
@@ -218,12 +170,12 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const lejana = new THREE.PerspectiveCamera(), cercana = new THREE.PerspectiveCamera()
   const controlar = (cual, opciones) => Object.assign(new OrbitControls(cual, canvas), { enableDamping: true, dampingFactor: .06, enablePan: false, rotateSpeed: .55 }, opciones)
   lejana.position.copy(vec(-18, -50)).multiplyScalar(quieto ? 3.4 : 6.5)
-  cercana.position.set(.075, .05, .085)
+  const DESDE = new THREE.Vector3(.6, .62, .72).normalize()
   const giroLejano = controlar(lejana, { minDistance: 1.35, maxDistance: 8 })
-  const giroCercano = controlar(cercana, { minDistance: .035, maxDistance: .9, maxPolarAngle: 1.45, enabled: false })
+  const giroCercano = controlar(cercana, { minDistance: .02, maxDistance: .9, maxPolarAngle: 1.5, enabled: false })
 
   let duracionPar = 1, cercania = 0 // cercanía: 0 mirando la Tierra, 1 pegado a un satélite
-  let seguido = null, atado = null, pase = null, entrada = quieto ? null : performance.now()
+  let seguido = null, atado = null, pase = null, corrida = 0, entrada = quieto ? null : performance.now()
   let alTocar = () => {}, alPasar = () => {}
   const p = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Matrix4(), marco = new THREE.Quaternion()
 
@@ -303,7 +255,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   canvas.addEventListener('pointerleave', () => { mouse = null; apuntado = -1; alPasar(-1) })
 
   function empezarPase(ms) {
-    pase = { posicion: camara.position.clone(), giro: camara.quaternion.clone(), desde: performance.now(), ms: quieto ? 1 : ms }
+    pase = { posicion: camara.position.clone(), giro: camara.quaternion.clone(), corrida, desde: performance.now(), ms: quieto ? 1 : ms }
   }
 
   function moverCamara() {
@@ -324,9 +276,25 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       donde(seguido, modelo.position)
       orientar(seguido, modelo.position)
       modelo.quaternion.copy(marco)
+      modelo.userData.mirarAlSol(sol.value.clone().applyQuaternion(marco.clone().invert()))
+      const suelo = modelo.position.clone().normalize().multiplyScalar(1.0004), claridad = luz[seguido]
+      plomada.geometry.attributes.position.copyArray([...modelo.position.toArray(), ...suelo.toArray()])
+      plomada.geometry.attributes.position.needsUpdate = true
+      pie.position.copy(suelo)
+      pie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), suelo.normalize())
+      // en la sombra de la Tierra se apaga, sin desaparecer
+      luzSol.intensity = 3.6 * claridad
+      const deDia = THREE.MathUtils.smoothstep(suelo.dot(sol.value), -.25, .35)
+      escena.environmentIntensity = .1 + .9 * deDia
+      escena.environmentRotation.setFromQuaternion(marco)
+      // por debajo del satélite se puede pasar mientras la cámara no toque el suelo
+      giroCercano.maxPolarAngle = Math.PI / 2 + Math.asin(Math.min((modelo.position.length() - 1.012) / cercana.position.length(), .93))
       camara.position.copy(cercana.position).applyQuaternion(marco).add(modelo.position)
       camara.quaternion.multiplyQuaternions(marco, cercana.quaternion)
     }
+    // en pantallas anchas el satélite se corre a la izquierda para dejarle lugar a los números
+    const { x: ancho, y: alto } = pintor.getSize(new THREE.Vector2())
+    corrida = seguido !== null && ancho > 960 ? 150 : 0
     if (pase) {
       const k = Math.min((performance.now() - pase.desde) / pase.ms, 1), s = suavizar(k)
       // viaja rodeando la Tierra, nunca a través
@@ -334,9 +302,12 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       const giro = new THREE.Quaternion().setFromUnitVectors(pase.posicion.clone().normalize(), hasta.normalize())
       camara.position.copy(pase.posicion).applyQuaternion(new THREE.Quaternion().slerp(giro, s)).setLength(radio)
       camara.quaternion.slerpQuaternions(pase.giro, camara.quaternion.clone(), s)
+      corrida = THREE.MathUtils.lerp(pase.corrida, corrida, s)
       if (k === 1) pase = null
     }
+    camara.setViewOffset(ancho, alto, corrida, 0, ancho, alto)
     camara.updateMatrixWorld()
+    tierra.acercar(camara.position)
     cercania = THREE.MathUtils.clamp((2.4 - camara.position.length()) / 1.2, 0, 1)
     comunes.cola.value = THREE.MathUtils.lerp(ESTELA_LEJOS_MS, ESTELA_CERCA_MS, cercania) / duracionPar
   }
@@ -371,14 +342,19 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       }
     },
 
-    seguir(i) {
+    seguir(i, tipo) {
       empezarPase(2400)
+      if (modelo) escena.remove(modelo)
+      modelo = crearSatelite(tipo)
+      escena.add(modelo)
+      cercana.position.copy(DESDE).multiplyScalar(modelo.userData.radio * 2.7 + .018)
+      giroCercano.minDistance = modelo.userData.radio * .9 + .006
+      plomada.visible = pie.visible = true
       elegido.fill(0)
       elegido[i] = 1
       for (const atributo of atributos) atributo.needsUpdate = true
       seguido = i
       camino.visible = false
-      modelo.visible = true
       giroLejano.enabled = false
       giroCercano.enabled = true
     },
@@ -389,7 +365,9 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       elegido.fill(0)
       for (const atributo of atributos) atributo.needsUpdate = true
       seguido = null
-      camino.visible = modelo.visible = false
+      escena.remove(modelo)
+      modelo = null
+      camino.visible = plomada.visible = pie.visible = false
       giroLejano.enabled = true
       giroCercano.enabled = false
     },
@@ -418,7 +396,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
 
     /** Dónde se ve, en píxeles de la pantalla. */
     enPantalla,
-    alturaKm: i => (donde(i).length() - 1) * 6378.137,
+    posicion: i => donde(i).toArray(),
     set alTocar(fn) { alTocar = fn },
     set alPasar(fn) { alPasar = fn },
   }

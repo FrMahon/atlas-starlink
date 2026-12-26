@@ -23,7 +23,8 @@ h1 { font-size: 1rem; font-weight: 640; font-stretch: 112% }
 
 #elegido { left: var(--x); bottom: var(--y); pointer-events: none }
 h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%; line-height: 1.05; letter-spacing: -.02em }
-#vuelo { margin-block: .35rem .5rem; color: var(--suave); font-variant-numeric: tabular-nums }
+#modelo { margin-top: .4rem }
+#vuelo { margin-bottom: .4rem; color: var(--suave); font-variant-numeric: tabular-nums }
 
 #tiempo { right: max(1.5rem, env(safe-area-inset-right)); bottom: var(--y); text-align: right; color: var(--suave) }
 #ritmo { display: block; font-variant-numeric: tabular-nums }
@@ -31,9 +32,37 @@ button { font: inherit; color: var(--claro); background: none; border: 0; paddin
 button:hover { text-decoration-color: var(--rosa) }
 :focus-visible { outline: 2px solid var(--claro); outline-offset: 4px }
 
+/* sombras detrás de los textos: que se lean aunque abajo haya nubes blancas */
+header::before, #elegido::before, #tiempo::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none }
+header::before { background: radial-gradient(34rem 13rem at 0 0, #03050fc0, transparent) }
+#tiempo::before { background: radial-gradient(26rem 13rem at 100% 100%, #03050fc0, transparent) }
+#elegido::before { background: radial-gradient(44rem 20rem at 0 100%, #03050fd9, transparent), linear-gradient(to left, #03050fd9 14rem, transparent 34rem) }
+
 #etiqueta { position: fixed; left: 0; top: 0; padding-left: 1.2rem; font-size: .92rem; font-weight: 560; pointer-events: none; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; white-space: nowrap }
 #etiqueta::before { content: ''; position: absolute; left: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border: 1.5px solid var(--claro); border-radius: 50% }
 
+#numeros { position: fixed; right: max(1.5rem, env(safe-area-inset-right)); top: max(1.4rem, env(safe-area-inset-top)); width: 21rem; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
+#numeros summary { display: none }
+dl > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.35rem }
+dt { color: var(--suave); display: flex; align-items: center; gap: .6rem }
+math { font-size: .92rem; color: #d3dcee }
+dd { margin: 0; font-weight: 560; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
+figure { margin-top: .9rem }
+svg { background: #070c18; display: block; width: 100%; overflow: hidden; border-radius: 3px }
+svg image { opacity: .5 }
+.grilla { stroke: #a3b1cd; stroke-width: .5; opacity: .3; fill: none }
+#recorrido { stroke: var(--rosa); stroke-width: 1.8; fill: none; stroke-linejoin: round }
+#aca { fill: var(--rosa); stroke: #fff; stroke-width: 1.2 }
+figcaption, #constantes { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4; text-wrap: pretty }
+
+@media (max-width: 60rem), (max-height: 44rem) {
+  #numeros { width: min(21rem, calc(100vw - 3rem)); max-height: calc(100dvh - 3rem); overflow-y: auto; overscroll-behavior: contain; z-index: 2 }
+  #numeros[open] { background: #03050fd9; outline: 1rem solid #03050fd9 }
+  #numeros summary { display: block; text-align: right; cursor: pointer; padding-bottom: .5rem; list-style: none; text-decoration: underline; text-decoration-color: #a3b1cd80; text-underline-offset: .3em }
+  #numeros summary::-webkit-details-marker { display: none }
+}
 @media (max-width: 40rem) {
+  #numeros[open] { inset: 0; width: auto; max-height: none; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem var(--y); background: #03050fe6; outline: 0 }
+  #elegido::before { background: linear-gradient(to top, #03050fd9 10rem, transparent 24rem) }
   #elegido { bottom: calc(var(--y) + 4.6rem) }
 }

@@ -15,11 +15,11 @@ def estado(con, tmp_path):
     def armar(alturas, *, nacimiento=VIEJO, gcat="O", en_catalogo=True, epoca=None):
         con.execute(
             "create or replace table catalogo (norad integer, nombre varchar, lanzamiento varchar,"
-            " nacimiento date, estado_gcat varchar, caida date)"
+            " nacimiento date, estado_gcat varchar, caida date, tipo varchar, masa_kg integer, envergadura_m double)"
         )
         if en_catalogo:
             caida = HOY if gcat == "R" else None
-            con.execute("insert into catalogo values (1, 'STARLINK-1', '2024-001', ?, ?, ?)", [nacimiento, gcat, caida])
+            con.execute("insert into catalogo values (1, 'STARLINK-1', '2024-001', ?, ?, ?, 'v2', 575, 29)", [nacimiento, gcat, caida])
         con.execute(
             "create or replace table lanzamientos as select '2024-001' as lanzamiento, ?::timestamp as fecha",
             [datetime(2026, 12, 20, 13, 20)],
@@ -88,3 +88,4 @@ def test_recien_lanzado_sin_gcat(estado):
     assert fila["nacimiento"] == date(2026, 12, 20)
     assert fila["nombre"] == "STARLINK-1"
     assert fila["lanzamiento"] == "2024-001"
+    assert fila["tipo"] is None

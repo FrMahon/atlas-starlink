@@ -24,9 +24,33 @@
 
 <section id="elegido" aria-live="polite" hidden>
   <h2 id="nombre"></h2>
+  <p id="modelo"></p>
   <p id="vuelo" aria-live="off"></p>
   <button type="button" id="volver">Volver a la Tierra</button>
 </section>
+
+<details id="numeros" hidden>
+  <summary>Números</summary>
+  <dl>
+    <div><dt>Velocidad <math><mi>v</mi><mo>=</mo><msqrt><mi>μ</mi><mo>(</mo><mfrac><mn>2</mn><mi>r</mi></mfrac><mo>−</mo><mfrac><mn>1</mn><mi>a</mi></mfrac><mo>)</mo></msqrt></math></dt><dd id="n-v"></dd></div>
+    <div><dt>Altura <math><mi>h</mi><mo>=</mo><mi>r</mi><mo>−</mo><mi>R</mi></math></dt><dd id="n-h"></dd></div>
+    <div><dt>Una vuelta <math><mi>T</mi><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><msup><mi>a</mi><mn>3</mn></msup><mi>μ</mi></mfrac></msqrt></math></dt><dd id="n-t"></dd></div>
+    <div><dt>Energía <math><mi>E</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>m</mi><msup><mi>v</mi><mn>2</mn></msup></math></dt><dd id="n-e"></dd></div>
+    <div><dt>Inclinación <math><mi>i</mi></math></dt><dd id="n-i"></dd></div>
+    <div><dt>Excentricidad <math><mi>e</mi></math></dt><dd id="n-x"></dd></div>
+    <div><dt>Está sobre</dt><dd id="n-p"></dd></div>
+  </dl>
+  <figure>
+    <svg viewBox="-180 -90 360 180" role="img" aria-label="Mapa plano con el recorrido del satélite en la próxima vuelta">
+      <image href="img/mapa.webp" x="-180" y="-90" width="360" height="180" preserveAspectRatio="none"/>
+      <path class="grilla" d="M-180-60H180M-180-30H180M-180 0H180M-180 30H180M-180 60H180M-120-90V90M-60-90V90M0-90V90M60-90V90M120-90V90"/>
+      <path id="recorrido"/>
+      <circle id="aca" r="4"/>
+    </svg>
+    <figcaption>Su recorrido en la próxima vuelta. La Tierra gira debajo, por eso no se cierra.</figcaption>
+  </figure>
+  <p id="constantes"></p>
+</details>
 
 <div id="tiempo">
   <span id="ritmo"></span>

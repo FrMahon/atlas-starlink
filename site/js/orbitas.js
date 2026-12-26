@@ -70,5 +70,3 @@ export function camino(satrec, fecha) {
     calcular([satrec], new Date(fecha.getTime() + minuto * 60000), puntos.subarray(i * 3, i * 3 + 3), luz))
   return { puntos, desde }
 }
-
-export const velocidadKmh = alturaKm => Math.sqrt(398600.4418 / (RADIO_KM + alturaKm)) * 3600

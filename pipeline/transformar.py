@@ -58,7 +58,10 @@ def cargar_catalogo(con, archivos: list[Path]) -> None:
             trim(Launch_Tag) as lanzamiento,
             {dia.format('LDate')} as nacimiento,
             trim(Status) as estado_gcat,
-            {dia.format('DDate')} as caida
+            {dia.format('DDate')} as caida,
+            case when Bus like '%V3%' then 'v3' when Bus like '%V2%' then 'v2' else 'v1' end as tipo,
+            try_cast(trim(Mass) as integer) as masa_kg,
+            try_cast(trim(Span) as double) as envergadura_m
         from read_csv(?, columns = {columnas}, auto_detect = false, header = true, delim = '\t',
                       quote = '', escape = '', null_padding = true)
         where Type like 'P%' and Name like 'Starlink%' and norad is not null
@@ -147,7 +150,10 @@ def calcular_estados(con, carpeta_fotos: Path, hoy: date) -> None:
                 -- ningún satélite en servicio vuela tan bajo; los recién lanzados sí, mientras suben
                 when hoy.altura_km < 300 and nacimiento < $hoy::date - 180 then 'bajando'
                 else 'sin_historia'
-            end as estado
+            end as estado,
+            catalogo.tipo,
+            catalogo.masa_kg,
+            catalogo.envergadura_m
         from catalogo
         full join ultima using (norad)
         left join hoy using (norad)

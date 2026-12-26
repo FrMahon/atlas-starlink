@@ -4,7 +4,10 @@ import shutil
 import dagster as dg
 import pytest
 
-from pipeline import definitions
+from PIL import Image
+
+from pipeline import definitions, nubes
+from pipeline.fuentes import FuenteError
 
 
 @pytest.fixture
@@ -13,6 +16,11 @@ def corrida(muestras, tmp_path, monkeypatch):
     monkeypatch.setenv("ADOPTA_DATOS", str(tmp_path / "datos"))
     monkeypatch.setenv("ADOPTA_SALIDA", str(tmp_path / "salida"))
     monkeypatch.setattr(definitions, "MINIMO_SATELITES", 5)
+
+    def sin_internet(crudo, dia):
+        raise FuenteError("la NASA no responde")
+
+    monkeypatch.setattr(nubes, "bajar", sin_internet)
 
     def correr(dia, orbitas=None):
         monkeypatch.setenv("ADOPTA_DIA", dia)
@@ -33,10 +41,27 @@ def test_corrida_completa(corrida):
     resultado, hechos = correr("2026-12-26")
     assert resultado.success
     assert hechos == {"crudo_orbitas", "crudo_catalogo", "crudo_lanzamientos", "tablas", "foto_diaria",
-                      "satelites", "archivos_pagina"}
+                      "satelites", "nubes_de_ayer", "archivos_pagina"}
     assert (carpeta / "datos" / "fotos" / "2026-12-26.parquet").exists()
     resumen = json.loads((carpeta / "salida" / "resumen.json").read_text(encoding="utf-8"))
     assert resumen["generado"] == "2026-12-26" and len(resumen["controles"]) == 6
+    assert resumen["nubes"] is None  # sin nubes se publica igual
+
+
+def test_publica_las_nubes_de_ayer(corrida, monkeypatch):
+    correr, carpeta = corrida
+    pedidos = []
+
+    def bajar(crudo, dia):
+        pedidos.append(str(dia))
+        Image.new("RGB", (80, 40), "white").save(crudo / "nubes.jpg")
+        return [crudo / "nubes.jpg"]
+
+    monkeypatch.setattr(nubes, "bajar", bajar)
+    resultado, _ = correr("2026-12-26")
+    assert resultado.success and pedidos == ["2026-12-25"]
+    assert (carpeta / "salida" / "nubes.webp").exists()
+    assert json.loads((carpeta / "salida" / "resumen.json").read_text(encoding="utf-8"))["nubes"] == "2026-12-25"
 
 
 def test_control_grave_frena(corrida, muestras):

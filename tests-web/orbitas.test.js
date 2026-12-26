@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { aSatrec, calcular, camino, direccionSol, lugar, masCercano, velocidadKmh } from '../site/js/orbitas.js'
+import { aSatrec, calcular, camino, direccionSol, lugar, masCercano } from '../site/js/orbitas.js'
 
 const muestra = JSON.parse(readFileSync(new URL('../tests/muestras/starlink.json', import.meta.url)))
 const campos = ['norad', 'EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE',
@@ -99,8 +99,4 @@ test('el camino pasa por donde está el satélite', () => {
   const i = desde.indexOf(0)
   cerca([...puntos.subarray(i * 3, i * 3 + 3)], c.de(2), 1e-6)
   assert.ok(desde[0] < 0 && desde.at(-1) > 90, 'incluye algo de lo recorrido y una vuelta entera')
-})
-
-test('la velocidad a la altura de siempre ronda los 27.000 km/h', () => {
-  assert.ok(Math.abs(velocidadKmh(480) - 27460) < 60, String(velocidadKmh(480)))
 })

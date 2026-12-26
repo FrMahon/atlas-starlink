@@ -2,13 +2,13 @@
 
 import os
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import dagster as dg
 import duckdb
 
-from pipeline import fuentes, transformar
+from pipeline import fuentes, nubes, transformar
 from pipeline.controles import controlar
 from pipeline.publicar import publicar
 
@@ -108,15 +108,32 @@ def satelites() -> None:
         transformar.calcular_estados(con, _fotos(), _hoy())
 
 
-@dg.asset(deps=[satelites])
+def _archivo_nubes() -> Path:
+    # las de hoy todavía están incompletas: los satélites tardan un día en dar toda la vuelta
+    return _base() / "nubes" / f"nubes-{_hoy() - timedelta(days=1)}.webp"
+
+
+@dg.asset(group_name="crudo")
+def nubes_de_ayer(context: dg.AssetExecutionContext) -> None:
+    """Nubes reales, de la NASA. Son un adorno: si fallan, la página sale sin ellas."""
+    try:
+        nubes.preparar(nubes.bajar(_crudo(), _hoy() - timedelta(days=1)), _archivo_nubes())
+    except (fuentes.FuenteError, nubes.SinNubes, OSError) as error:
+        context.log.warning(f"Hoy no hay nubes: {error}")
+
+
+@dg.asset(deps=[satelites, nubes_de_ayer])
 def archivos_pagina() -> None:
-    """Los JSON que lee la página."""
+    """Lo que lee la página."""
+    cielo = _archivo_nubes()
     with _conexion() as con:
-        publicar(con, Path(os.environ.get("ADOPTA_SALIDA", "site/datos")), _hoy(), _controlar(con))
+        publicar(con, Path(os.environ.get("ADOPTA_SALIDA", "site/datos")), _hoy(), _controlar(con),
+                 cielo if cielo.exists() else None)
 
 
 defs = dg.Definitions(
-    assets=[crudo_orbitas, crudo_catalogo, crudo_lanzamientos, tablas, foto_diaria, satelites, archivos_pagina],
+    assets=[crudo_orbitas, crudo_catalogo, crudo_lanzamientos, nubes_de_ayer, tablas, foto_diaria, satelites,
+            archivos_pagina],
     asset_checks=[controles],
     jobs=[dg.define_asset_job("diario", selection=dg.AssetSelection.all())],
     executor=dg.in_process_executor,  # DuckDB admite un solo proceso escribiendo
