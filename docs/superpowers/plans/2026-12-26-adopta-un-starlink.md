@@ -155,7 +155,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 
 - [ ] **Paso 1: Tests:** `test_corrida_completa` con las muestras y el mínimo de cantidad ajustado; `test_control_grave_frena` (con duplicados, `archivos_pagina` no se materializa y lo publicado antes sigue igual).
 - [ ] **Paso 2:** Fallan. **Paso 3:** Implementar llamando a las funciones anteriores, sin lógica propia. **Paso 4:** Pasan.
-- [ ] **Paso 5:** `dagster asset materialize --select "*" -m pipeline.definitions` termina bien con datos reales. Commit `Pipeline orquestado con Dagster`.
+- [ ] **Paso 5:** `dagster job execute -m pipeline.definitions -j diario` termina bien con datos reales. Commit `Pipeline orquestado con Dagster`.
 
 ### Task 7: Mundo 3D
 

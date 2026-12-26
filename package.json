@@ -1,0 +1,16 @@
+{
+  "name": "adopta-un-starlink",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild site/js/main.js site/js/trabajador.js --bundle --minify --format=esm --target=es2022 --outdir=site/build",
+    "test": "node --test site/tests/*.test.js"
+  },
+  "dependencies": {
+    "satellite.js": "7.2.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

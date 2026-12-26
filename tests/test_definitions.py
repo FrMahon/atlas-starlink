@@ -20,7 +20,7 @@ def corrida(muestras, tmp_path, monkeypatch):
         shutil.copytree(muestras, crudo)
         if orbitas:
             (crudo / "starlink.json").write_text(json.dumps(orbitas))
-        trabajo = definitions.defs.resolve_implicit_global_asset_job_def()
+        trabajo = definitions.defs.resolve_job_def("diario")
         resultado = trabajo.execute_in_process(raise_on_error=False)
         hechos = {e.asset_key.to_user_string() for e in resultado.get_asset_materialization_events()}
         return resultado, hechos

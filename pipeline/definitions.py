@@ -118,5 +118,6 @@ def archivos_pagina() -> None:
 defs = dg.Definitions(
     assets=[crudo_orbitas, crudo_catalogo, crudo_lanzamientos, tablas, foto_diaria, satelites, archivos_pagina],
     asset_checks=[controles],
+    jobs=[dg.define_asset_job("diario", selection=dg.AssetSelection.all())],
     executor=dg.in_process_executor,  # DuckDB admite un solo proceso escribiendo
 )
