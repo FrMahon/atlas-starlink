@@ -51,7 +51,7 @@ Datos locales, ignorados por git: `datos/crudo/AAAA-MM-DD/`, `datos/fotos/AAAA-M
 
 ---
 
-### Tarea 1: Descargar las tres fuentes
+### Task 1: Descargar las tres fuentes
 
 **Files:** Create `pyproject.toml`, `.gitignore`, `pipeline/__init__.py`, `pipeline/fuentes.py`; Test `tests/test_fuentes.py`
 
@@ -74,7 +74,7 @@ Datos locales, ignorados por git: `datos/crudo/AAAA-MM-DD/`, `datos/fotos/AAAA-M
 - [ ] **Paso 4:** Los tests pasan. Una corrida real deja las tres fuentes en `datos/crudo/<hoy>/`.
 - [ ] **Paso 5:** Commit `Descarga de las tres fuentes`.
 
-### Tarea 2: Limpiar y guardar la foto diaria
+### Task 2: Limpiar y guardar la foto diaria
 
 **Files:** Create `pipeline/transformar.py`; Test `tests/test_transformar.py`, `tests/muestras/` (5 satélites, 3 lanzamientos y 6 filas de GCAT)
 
@@ -93,7 +93,7 @@ Datos locales, ignorados por git: `datos/crudo/AAAA-MM-DD/`, `datos/fotos/AAAA-M
 - [ ] **Paso 2:** Fallan. **Paso 3:** Implementar en SQL. **Paso 4:** Pasan.
 - [ ] **Paso 5:** Con los datos reales, todos los satélites encuentran lanzamiento (el 2026-12-26 fueron 11.156 de 11.156). Commit `Foto diaria y cruce de fuentes`.
 
-### Tarea 3: Estado de cada satélite
+### Task 3: Estado de cada satélite
 
 **Files:** Modify `pipeline/transformar.py`; Test `tests/test_estados.py`
 
@@ -114,7 +114,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 2:** Fallan. **Paso 3:** Implementar. **Paso 4:** Pasan.
 - [ ] **Paso 5:** Commit `Estado de cada satélite`.
 
-### Tarea 4: Controles de calidad
+### Task 4: Controles de calidad
 
 **Files:** Create `pipeline/controles.py`; Test `tests/test_controles.py`
 
@@ -132,7 +132,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 1: Tests:** un caso que pasa y uno que falla por control. **Paso 2:** Fallan. **Paso 3:** Implementar. **Paso 4:** Pasan, y los datos reales también.
 - [ ] **Paso 5:** Commit `Controles de calidad`.
 
-### Tarea 5: Archivos para la página
+### Task 5: Archivos para la página
 
 **Files:** Create `pipeline/publicar.py`; Test `tests/test_publicar.py`
 
@@ -147,7 +147,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 2:** Fallan. **Paso 3:** Implementar. **Paso 4:** Pasan. Medir `flota.json` con gzip; si supera 1 MB, recortar decimales sin que la posición cambie más de 1 km.
 - [ ] **Paso 5:** Commit `Archivos para la página`.
 
-### Tarea 6: Orquestar con Dagster
+### Task 6: Orquestar con Dagster
 
 **Files:** Create `pipeline/definitions.py`; Test `tests/test_definitions.py`
 
@@ -157,7 +157,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 2:** Fallan. **Paso 3:** Implementar llamando a las funciones anteriores, sin lógica propia. **Paso 4:** Pasan.
 - [ ] **Paso 5:** `dagster asset materialize --select "*" -m pipeline.definitions` termina bien con datos reales. Commit `Pipeline orquestado con Dagster`.
 
-### Tarea 7: Mundo 3D
+### Task 7: Mundo 3D
 
 **Files:** Create `package.json`, `site/index.html`, `site/estilo.css`, `site/js/orbitas.js`, `site/js/trabajador.js`, `site/js/mundo.js`, `site/js/main.js`, `site/img/`; Test `site/tests/orbitas.test.js`
 
@@ -182,7 +182,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 7:** `npm run build` empaqueta con esbuild `main.js` y `trabajador.js` en `site/build/`. Revisar con Playwright a 1316×802 y 390×844: consola sin errores, y capturas de la Tierra de día y de noche.
 - [ ] **Paso 8:** Commit `Mundo 3D con luz real`. **Mostrarle las capturas al usuario antes de seguir.**
 
-### Tarea 8: Adoptar y ver la vida del satélite
+### Task 8: Adoptar y ver la vida del satélite
 
 **Files:** Create `site/js/ficha.js`, `site/js/enlace.js`, `site/js/ciudades.js`; Modify `site/js/main.js`, `site/index.html`, `site/estilo.css`; Test `site/tests/ficha.test.js`, `site/tests/enlace.test.js`
 
@@ -205,7 +205,7 @@ Reglas, en orden. Se compara con la foto más cercana a 7 días atrás, entre 5 
 - [ ] **Paso 7: Playwright:** ubicación denegada; link de un satélite caído; sin WebGL (ficha y búsqueda andan); solo teclado; movimiento reducido (sin vuelo de cámara).
 - [ ] **Paso 8:** Commit `Adopción y ficha`.
 
-### Tarea 9: Publicación
+### Task 9: Publicación
 
 **Files:** Create `.github/workflows/diario.yml`, `README.md`, `LICENSE`; Modify `site/index.html`
 

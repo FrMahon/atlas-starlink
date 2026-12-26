@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+/datos/
+/site/datos/
+/site/build/
+.superpowers/
+.playwright-mcp/
