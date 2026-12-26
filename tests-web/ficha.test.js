@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CIUDADES } from '../site/js/ciudades.js'
-import { avisoAtraso, buscar, frases, sinSigla, trazo } from '../site/js/ficha.js'
+import { avisoAtraso, buscar, fraseCielo, frases, sinSigla, trazo } from '../site/js/ficha.js'
 
 const HOY = '2026-12-26'
 const lanzamiento = { fecha: '2019-05-24', base: 'Cape Canaveral SFS, FL, USA', propulsor: 'B1049', vuelo: 3, vuelos_totales: 11, en_orbita: 10, caidos: 50 }
@@ -75,4 +75,13 @@ test('la línea de altura va de punta a punta y no exagera cambios chicos', () =
   assert.ok(Math.abs(p[1][1] - p[0][1]) <= 4 + 1e-9) // 1 km sobre un mínimo de 10
   const [alto, bajo] = trazo([['2026-12-01', 550], ['2026-12-11', 300]], 200, 40)
   assert.deepEqual([alto, bajo], [[0, 0], [200, 40]])
+})
+
+test('cuenta cuándo pasa por el cielo y para dónde mirar', () => {
+  const inicio = new Date(2026, 11, 28, 21, 14).getTime()
+  const frase = fraseCielo({ inicio, fin: inicio + 200_000, desde: 315, hasta: 92 }, 'Bahía Blanca')
+  assert.match(frase, /^Pasa por el cielo de Bahía Blanca el lunes 28 de diciembre a las 21:14, durante unos 3 minutos\./)
+  assert.match(frase, /Aparece por el noroeste y se va hacia el este\./)
+  assert.match(fraseCielo({ inicio, fin: inicio + 60_000, desde: 359, hasta: 181 }, ''), /por tu cielo .* durante 1 minuto\. Aparece por el norte y se va hacia el sur/)
+  assert.match(fraseCielo(null, 'Lima'), /En los próximos 3 días no se va a poder ver desde Lima/)
 })

@@ -70,3 +70,26 @@ export function camino(satrec, fecha) {
     calcular([satrec], new Date(fecha.getTime() + minuto * 60000), puntos.subarray(i * 3, i * 3 + 3), luz))
   return { puntos, desde }
 }
+
+const NOCHE = Math.sin(-6 * Math.PI / 180) // recién con el sol 6° bajo el horizonte se ven puntos en el cielo
+const PASO_MS = 20_000
+
+/** La próxima vez que pasa alto y al sol mientras en ese lugar es de noche. Rumbos en grados desde el norte; null si no hay. */
+export function proximaPasada(satrec, fecha, lat, lon, dias) {
+  const lugarGeo = { latitude: degreesToRadians(lat), longitude: degreesToRadians(lon), height: 0 }, arriba = lugar(lat, lon)
+  let pasada = null
+  for (let t = fecha.getTime(); t < fecha.getTime() + dias * 864e5; t += PASO_MS) {
+    const cuando = new Date(t), p = posicion(satrec, cuando)
+    const mira = p && ecfToLookAngles(lugarGeo, eciToEcf(p, gstime(cuando)))
+    const seVe = mira && mira.elevation * 180 / Math.PI >= ELEVACION_MINIMA
+      && direccionSol(cuando).reduce((suma, v, i) => suma + v * arriba[i], 0) < NOCHE
+      && shadowFraction(sunPos(jday(cuando)).rsun, p) < .5
+    if (seVe) {
+      const rumbo = mira.azimuth * 180 / Math.PI
+      pasada ??= { inicio: t, desde: rumbo }
+      Object.assign(pasada, { fin: t, hasta: rumbo })
+    } else if (pasada?.fin > pasada?.inicio) return pasada
+    else pasada = null // un solo instante no alcanza para verlo
+  }
+  return pasada?.fin > pasada?.inicio ? pasada : null
+}

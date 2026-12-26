@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { aSatrec, calcular, camino, direccionSol, lugar, masCercano } from '../site/js/orbitas.js'
+import { aSatrec, calcular, camino, direccionSol, lugar, masCercano, proximaPasada } from '../site/js/orbitas.js'
 
 const muestra = JSON.parse(readFileSync(new URL('../tests/muestras/starlink.json', import.meta.url)))
 const campos = ['norad', 'EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE',
@@ -99,4 +99,24 @@ test('el camino pasa por donde está el satélite', () => {
   const i = desde.indexOf(0)
   cerca([...puntos.subarray(i * 3, i * 3 + 3)], c.de(2), 1e-6)
   assert.ok(desde[0] < 0 && desde.at(-1) > 90, 'incluye algo de lo recorrido y una vuelta entera')
+})
+
+test('la próxima pasada es de noche, con el satélite alto y al sol', () => {
+  const desde = new Date(muestra[0].EPOCH + 'Z'), satrec = satrecs[0]
+  const pasada = proximaPasada(satrec, desde, -38.72, -62.27, 10)
+  assert.ok(pasada && pasada.inicio >= desde.getTime() && pasada.fin > pasada.inicio)
+  assert.ok(pasada.fin - pasada.inicio < 15 * 60_000)
+  const posiciones = new Float32Array(3), luz = new Float32Array(1), arriba = lugar(-38.72, -62.27)
+  for (const t of [pasada.inicio, pasada.fin]) {
+    calcular([satrec], new Date(t), posiciones, luz)
+    const hacia = posiciones.map((v, i) => v - arriba[i])
+    const elevacion = Math.asin(hacia.reduce((s, v, i) => s + v * arriba[i], 0) / Math.hypot(...hacia)) * 180 / Math.PI
+    assert.ok(elevacion > 24 && luz[0] > .5, `${elevacion}° y luz ${luz[0]}`)
+    const sol = Math.asin(direccionSol(new Date(t)).reduce((s, v, i) => s + v * arriba[i], 0)) * 180 / Math.PI
+    assert.ok(sol < -6, `sol a ${sol}°`)
+  }
+})
+
+test('donde nunca anochece no hay pasada para ver', () => {
+  assert.equal(proximaPasada(satrecs[0], new Date('2026-12-26T00:00:00Z'), -75, 0, 2), null)
 })

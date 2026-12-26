@@ -1,5 +1,5 @@
 // Corre aparte para que calcular miles de órbitas no trabe la pantalla.
-import { aSatrec, calcular, camino, masCercano } from './orbitas.js'
+import { aSatrec, calcular, camino, masCercano, proximaPasada } from './orbitas.js'
 
 let satrecs = []
 
@@ -16,5 +16,7 @@ onmessage = ({ data }) => {
     postMessage({ tipo: 'camino', indice: data.indice, t: data.t, puntos, desde })
   } else if (data.tipo === 'cercano') {
     postMessage({ tipo: 'cercano', resultado: masCercano(satrecs, new Date(data.t), data.lat, data.lon) })
+  } else if (data.tipo === 'pasada') {
+    postMessage({ ...data, resultado: proximaPasada(satrecs[data.indice], new Date(data.t), data.lat, data.lon, data.dias) })
   }
 }

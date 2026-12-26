@@ -1,6 +1,6 @@
 import { CIUDADES } from './ciudades.js'
 import { armar, leer, limpiarNombre } from './enlace.js'
-import { avisoAtraso, buscar, frases, sinSigla, trazo } from './ficha.js'
+import { avisoAtraso, buscar, DIAS_CIELO, fraseCielo, frases, sinSigla, trazo } from './ficha.js'
 import { crearMundo } from './mundo.js'
 import { coordenadas, curiosidades, enVivo, orbita, tramos } from './numeros.js'
 import { direccionSol } from './orbitas.js'
@@ -135,7 +135,7 @@ async function empezar() {
     $('#adoptar').textContent = suyo() ? 'Cambiarle el nombre' : 'Adoptarlo'
     $('#adoptar').hidden = $('#compartir').hidden = elegido === null // un caído, recién cuando se confirma que existió
     $('#hermanos').hidden = familia().length === 0
-    $('#partes').hidden = elegido === null
+    $('#partes').hidden = $('#cielo').hidden = elegido === null
     acomodar()
     $('#nombre').focus({ preventScroll: true })
     const cerca = cercania
@@ -235,6 +235,7 @@ async function empezar() {
   let origen = null
   function adoptarCerca(lat, lon, lugar) {
     origen = { lat, lon, lugar, intento: ++intento }
+    casa = { lat, lon, lugar }
     reloj.volverAAhora() // el más cercano de verdad, ahora mismo
     mostrarRitmo()
     trabajador.postMessage({ tipo: 'cercano', t: Date.now(), lat, lon })
@@ -254,16 +255,30 @@ async function empezar() {
       if (!suyo()) pedirNombre()
     }, quieto || !con3D ? 0 : 4200)
   }
-  $('#ubicarme').addEventListener('click', () => {
+  /** Pide la ubicación y avisa en `donde`. Si mientras tanto eligió otra cosa, no hace nada. */
+  function ubicar(donde, conLugar, sinPermiso) {
     const este = ++intento
-    const sinPermiso = () => {
-      $('#ayuda').textContent = 'No pudimos ver dónde estás. Escribí tu ciudad y lo buscamos igual.'
-      $('#donde').focus()
-    }
     if (!navigator.geolocation) return sinPermiso()
-    $('#ayuda').textContent = 'Esperando tu permiso. Tu ubicación no sale de este navegador.'
-    navigator.geolocation.getCurrentPosition(({ coords }) => { if (este === intento) adoptarCerca(coords.latitude, coords.longitude, '') },
+    $(donde).textContent = 'Esperando tu permiso. Tu ubicación no sale de este navegador.'
+    navigator.geolocation.getCurrentPosition(({ coords }) => { if (este === intento) conLugar(coords.latitude, coords.longitude) },
       () => { if (este === intento) sinPermiso() }, { timeout: 15_000, maximumAge: 3_600_000 })
+  }
+  $('#ubicarme').addEventListener('click', () => ubicar('#ayuda', (lat, lon) => adoptarCerca(lat, lon, ''), () => {
+    $('#ayuda').textContent = 'No pudimos ver dónde estás. Escribí tu ciudad y lo buscamos igual.'
+    $('#donde').focus()
+  }))
+
+  // cuándo pasa por el cielo: vale el último lugar que usó para buscar; si no hay, se pide
+  let casa = null
+  const pedirPasada = () => {
+    $('#respuesta').textContent = 'Buscando la próxima vez que se pueda ver…'
+    trabajador.postMessage({ tipo: 'pasada', indice: elegido, t: Date.now(), dias: DIAS_CIELO, ...casa })
+  }
+  $('#cielo').addEventListener('click', () => {
+    if (casa) return pedirPasada()
+    ubicar('#respuesta', (lat, lon) => { casa = { lat, lon, lugar: '' }; pedirPasada() }, () => {
+      $('#respuesta').textContent = 'No pudimos ver dónde estás. Volvé a la Tierra, buscá tu ciudad y preguntá de nuevo.'
+    })
   })
   for (const [ciudad] of CIUDADES) $('#ciudades').append(new Option(ciudad, ciudad))
   $('#buscador').addEventListener('submit', e => {
@@ -408,6 +423,7 @@ async function empezar() {
   trabajador.onmessage = ({ data }) => {
     if (data.tipo === 'cuadro') reloj.recibir(data)
     if (data.tipo === 'cercano' && data.resultado) presentar(data.resultado)
+    if (data.tipo === 'pasada' && data.indice === elegido) $('#respuesta').textContent = fraseCielo(data.resultado, data.lugar)
     if (data.tipo === 'camino' && data.indice === elegido) {
       camino = data
       mundo.trazarCamino(data)

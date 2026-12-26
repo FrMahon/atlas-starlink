@@ -89,3 +89,18 @@ export function trazo(alturas, ancho, alto) {
   const centro = (Math.max(...kms) + Math.min(...kms)) / 2, rango = Math.max(Math.max(...kms) - Math.min(...kms), 10)
   return alturas.map(([, km], i) => [(tiempos[i] - desde) / total * ancho, alto / 2 - (km - centro) / rango * alto])
 }
+
+const semana = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
+const diaYMes = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' })
+const hora = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const RUMBOS = ['norte', 'noreste', 'este', 'sudeste', 'sur', 'sudoeste', 'oeste', 'noroeste']
+const rumbo = grados => RUMBOS[Math.round(grados / 45) % 8]
+export const DIAS_CIELO = 3 // más allá, los datos de hoy ya no alcanzan para dar una hora
+
+/** Cuándo se puede ver pasar. La hora es la del dispositivo. */
+export function fraseCielo(pasada, lugar) {
+  if (!pasada) return `En los próximos ${DIAS_CIELO} días no se va a poder ver desde ${lugar || 'tu cielo'}: pasa de día, bajo o en la sombra de la Tierra.`
+  const { inicio, fin, desde, hasta } = pasada, minutos = Math.max(Math.round((fin - inicio) / 60_000), 1)
+  return `Pasa por ${lugar ? `el cielo de ${lugar}` : 'tu cielo'} el ${semana.format(inicio)} ${diaYMes.format(inicio)} a las ${hora.format(inicio)}, durante ${minutos === 1 ? '1 minuto' : `unos ${minutos} minutos`}. `
+    + `Aparece por el ${rumbo(desde)} y se va hacia el ${rumbo(hasta)}. Es un punto tenue: buscalo lejos de las luces de la ciudad.`
+}
