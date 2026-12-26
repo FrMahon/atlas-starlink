@@ -65,9 +65,16 @@ def crudo_catalogo() -> None:
 
 
 @dg.asset(group_name="crudo")
-def crudo_lanzamientos() -> None:
+def crudo_lanzamientos(context: dg.AssetExecutionContext) -> None:
     """Lanzamientos de SpaceX, de Launch Library 2."""
-    fuentes.bajar_lanzamientos(_crudo(), _lanzamientos_guardados().exists())
+    hay_guardados = _lanzamientos_guardados().exists()
+    try:
+        fuentes.bajar_lanzamientos(_crudo(), hay_guardados)
+    except fuentes.FuenteError as error:
+        if not hay_guardados:
+            raise
+        # CelesTrak solo da el presente: perder el día sería peor que no sumar un lanzamiento
+        context.log.warning(f"Se sigue con los lanzamientos guardados: {error}")
 
 
 @dg.asset(deps=[crudo_orbitas, crudo_catalogo, crudo_lanzamientos])

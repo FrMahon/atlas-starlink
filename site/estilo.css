@@ -35,6 +35,9 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%
 #historia { text-wrap: pretty }
 #respuesta { color: var(--suave); margin-top: .35rem }
 .acciones { display: flex; flex-wrap: wrap; column-gap: 1.4rem; margin-top: .2rem }
+.independiente { color: var(--suave); font-size: .84rem }
+#numeros > p:last-child { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4 }
+#numeros a { color: inherit }
 #alturas { width: 15rem; margin-top: .5rem; pointer-events: auto }
 #alturas svg { background: none; overflow: visible }
 #alturas path { fill: none; stroke: var(--claro); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round }

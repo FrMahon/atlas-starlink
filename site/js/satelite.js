@@ -11,6 +11,9 @@ export const MODELOS = {
   v3: { nombre: 'V3', cuerpo: [8.1, .3, 3.6], panel: [5.4, 25.8], alas: true, antenas: 6, platos: 4, largo: 60 },
 }
 
+/** GCAT junta en v1 a los V1 originales, de 260 kg, y a los V1.5, que pesan 290 o más. */
+export const nombreModelo = (tipo, masa) => tipo === 'v1' && masa && masa < 280 ? 'V1' : MODELOS[tipo]?.nombre ?? ''
+
 function lienzo(ancho, alto, dibujar) {
   const tela = Object.assign(document.createElement('canvas'), { width: ancho, height: alto })
   dibujar(tela.getContext('2d'), ancho, alto)

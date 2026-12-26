@@ -72,6 +72,9 @@ def cargar_catalogo(con, archivos: list[Path]) -> None:
 
 def cargar_lanzamientos(con, archivos: list[Path], guardados: Path) -> None:
     """Suma lo nuevo a lo guardado; si un lanzamiento se repite, vale lo último que llegó."""
+    if not archivos:
+        con.execute(f"create or replace table lanzamientos as from '{guardados.as_posix()}'")
+        return
     con.execute(
         """
         create or replace table lanzamientos as

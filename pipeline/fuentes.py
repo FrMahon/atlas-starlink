@@ -1,5 +1,6 @@
 """Descarga las tres fuentes y las guarda tal como llegan."""
 
+import http.client
 import json
 import shutil
 import urllib.request
@@ -34,7 +35,7 @@ def descargar(url: str, destino: Path) -> Path:
             if respuesta.length:
                 raise FuenteError(f"{url} se cortó: faltaron {respuesta.length} bytes")
         parcial.replace(destino)
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
         raise FuenteError(f"{url}: {error}") from error
     finally:
         parcial.unlink(missing_ok=True)

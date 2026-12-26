@@ -1,4 +1,5 @@
 import json
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -68,3 +69,19 @@ def test_gcat_trae_tambien_el_catalogo_extendido(servidor, tmp_path, monkeypatch
     monkeypatch.setattr(fuentes, "URL_GCAT", base + "/{nombre}")
     respuestas["/satcat.tsv"] = respuestas["/satcat100k.tsv"] = (200, b"x")
     assert [a.name for a in fuentes.bajar_gcat(tmp_path)] == ["satcat.tsv", "satcat100k.tsv"]
+
+
+def test_respuesta_por_partes_que_se_corta(tmp_path):
+    """El servidor promete 100 bytes, manda 5 y cuelga."""
+    escucha = socket.create_server(("127.0.0.1", 0))
+
+    def atender():
+        conexion, _ = escucha.accept()
+        conexion.recv(4096)
+        conexion.sendall(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n64\r\nhola!")
+        conexion.close()
+
+    threading.Thread(target=atender, daemon=True).start()
+    with escucha, pytest.raises(fuentes.FuenteError):
+        fuentes.descargar(f"http://127.0.0.1:{escucha.getsockname()[1]}/a", tmp_path / "a.txt")
+    assert list(tmp_path.iterdir()) == []

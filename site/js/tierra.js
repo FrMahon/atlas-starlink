@@ -3,7 +3,7 @@ import * as THREE from 'three'
 
 const COLUMNAS = 16, FILAS = 8
 const LADO = { dia: 1350, noche: 843.75 }, BORDE = 4 // como los deja herramientas/texturas.py
-const MAXIMO = 44, A_LA_VEZ = 6
+const A_LA_VEZ = 6, SIN_USAR_MS = 4000
 
 const VERTICE = /* glsl */ `
   uniform vec4 zona; varying vec2 vLocal, vMapa; varying vec3 vMundo;
@@ -115,7 +115,7 @@ export function crearTierra(sol, { chico, anisotropia }) {
   }, undefined, () => {})
 
   // ---- mosaicos
-  const mosaicos = new Map()
+  const mosaicos = new Map(), maximo = chico ? 14 : 44 // cada uno ocupa unos 14 MB en la placa
   let cargando = 0
   const centros = []
   for (let fila = 0; fila < FILAS; fila++) {
@@ -174,19 +174,16 @@ export function crearTierra(sol, { chico, anisotropia }) {
       for (const { malla } of mosaicos.values()) {
         if (malla) malla.material.uniforms.aparece.value = Math.min(malla.material.uniforms.aparece.value + .05, 1)
       }
+      for (const [clave, mosaico] of mosaicos) if (mosaico.malla && performance.now() - mosaico.usado > SIN_USAR_MS) descartar(clave, mosaico)
       if (distancia > 2.7) return
       const direccion = camara.clone().normalize()
       const horizonte = Math.acos(1 / distancia) + .16
       const visibles = centros.map((c, clave) => ({ ...c, clave, angulo: c.centro.angleTo(direccion) }))
-        .filter(c => c.angulo < horizonte).sort((a, b) => a.angulo - b.angulo).slice(0, MAXIMO)
+        .filter(c => c.angulo < horizonte).sort((a, b) => a.angulo - b.angulo).slice(0, maximo)
       for (const c of visibles) {
         const mosaico = mosaicos.get(c.clave)
         if (mosaico) mosaico.usado = performance.now()
-        else if (cargando < A_LA_VEZ) cargar(c, c.clave)
-      }
-      if (mosaicos.size > MAXIMO) {
-        const [clave, viejo] = [...mosaicos].filter(([, m]) => m.malla).sort((a, b) => a[1].usado - b[1].usado)[0] ?? []
-        if (viejo && performance.now() - viejo.usado > 2000) descartar(clave, viejo)
+        else if (cargando < A_LA_VEZ && mosaicos.size < maximo) cargar(c, c.clave)
       }
     },
   }

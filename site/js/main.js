@@ -5,7 +5,7 @@ import { crearMundo } from './mundo.js'
 import { coordenadas, enVivo, orbita, tramos } from './numeros.js'
 import { direccionSol } from './orbitas.js'
 import { crearReloj } from './reloj.js'
-import { MODELOS } from './satelite.js'
+import { nombreModelo } from './satelite.js'
 
 const $ = selector => document.querySelector(selector)
 const numero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
@@ -56,7 +56,7 @@ async function empezar() {
     con3D = false
     document.body.classList.add('sin-mundo')
   }
-  let listo = abrirEnlace // recién cuando hay posiciones se puede viajar a un satélite
+  let listo = () => { mostrarEntrada(); abrirEnlace() } // recién cuando hay posiciones se puede viajar a un satélite
   const trabajador = new Worker('build/trabajador.js', { type: 'module' })
   const reloj = crearReloj({
     pedirCuadro: (t, pedido) => trabajador.postMessage({ tipo: 'cuadro', t, pedido }),
@@ -73,7 +73,7 @@ async function empezar() {
   // ---- elegir y seguir
   let elegido = null, camino = null, pedidoCamino = null, forma = null
   let quien = null // { norad, lanzamiento, original }: el de la ficha, esté volando o ya caído
-  let espera = 0, cercania = ''
+  let espera = 0, cercania = '', intento = 0 // intento: lo que contesta tarde a uno viejo no cuenta
   const lanzamientos = () => (lanzamientos.pedido ??= traer('datos/lanzamientos.json').catch(e => { lanzamientos.pedido = null; throw e }))
   const suyo = () => { const mia = adopcion.leer(); return mia && mia.norad === quien?.norad ? mia : null }
 
@@ -81,9 +81,17 @@ async function empezar() {
     pedidoCamino = reloj.t
     trabajador.postMessage({ tipo: 'camino', indice: elegido, t: reloj.t })
   }
+  const nombreDe = quien => quien.apodo || suyo()?.nombre || ''
   const elegir = (i, apodo = '') => {
     if (i === elegido) return
+    intento++
     clearTimeout(espera)
+    const datos = { norad: dato(i, 'norad'), lanzamiento: dato(i, 'lanzamiento'), original: nombres[i], apodo }
+    if (Math.hypot(...mundo.posicion(i)) < .5) { // la órbita ya no se puede calcular: queda su historia
+      cercania = 'Hoy no pudimos calcular dónde está. '
+      return soloHistoria(datos)
+    }
+    if (origen?.indice !== i) mundo.soltarHilo()
     elegido = i
     camino = null
     forma = orbita(filas[i], campos)
@@ -92,7 +100,14 @@ async function empezar() {
     mostrarForma()
     pedirCamino()
     pasarPorArriba(-1)
-    abrirFicha({ norad: dato(i, 'norad'), lanzamiento: dato(i, 'lanzamiento'), original: nombres[i] }, apodo)
+    abrirFicha(datos)
+  }
+  const soloHistoria = datos => {
+    if (elegido !== null) mundo.soltar()
+    elegido = null
+    mundo.soltarHilo()
+    mundo.resaltar(null)
+    abrirFicha(datos)
   }
   const soltar = () => {
     if (!quien) return
@@ -106,10 +121,9 @@ async function empezar() {
   }
 
   // ---- la ficha
-  async function abrirFicha(nuevo, apodo) {
+  async function abrirFicha(nuevo) {
     quien = nuevo
-    const nombre = apodo || suyo()?.nombre || nuevo.original
-    $('#nombre').textContent = nombre
+    $('#nombre').textContent = nombreDe(nuevo) || nuevo.original
     $('#elegido').hidden = false
     $('#numeros').hidden = $('#vuelo').hidden = $('#modelo').hidden = elegido === null
     $('#entrada').hidden = $('#ayuda').hidden = $('#todos').hidden = $('footer').hidden = true
@@ -120,23 +134,24 @@ async function empezar() {
     $('#hermanos').hidden = familia().length === 0
     acomodar()
     $('#nombre').focus({ preventScroll: true })
-    const presentacion = nombre === nuevo.original ? '' : `${nombre} es ${nuevo.original}. `, cerca = cercania
+    const cerca = cercania
+    // se arma al final: mientras cargaba la historia pudo haberle puesto nombre
+    const presentacion = () => nombreDe(nuevo) ? `${nombreDe(nuevo)} es ${nuevo.original}. ` : ''
     cercania = ''
     try {
       const [vidas, todos] = await Promise.all([traer(`datos/vidas/${nuevo.lanzamiento}.json`), lanzamientos()])
       const vida = vidas[nuevo.norad]
       if (quien !== nuevo) return // ya eligió otro
       if (!vida) throw new Error(`sin datos de ${nuevo.norad}`)
-      const original = sinSigla(vida.nombre)
-      if (nombre === nuevo.original) $('#nombre').textContent = original
-      nuevo.original = original
+      nuevo.original = sinSigla(vida.nombre)
+      $('#nombre').textContent = nombreDe(nuevo) || nuevo.original
       $('#compartir').hidden = false
       $('#adoptar').hidden = !$('#bautizar').hidden
-      $('#historia').textContent = (apodo || suyo() ? `${nombre} es ${original}. ` : '') + cerca + frases(vida, todos[nuevo.lanzamiento], hoy()).join(' ')
+      $('#historia').textContent = presentacion() + cerca + frases(vida, todos[nuevo.lanzamiento], hoy()).join(' ')
       dibujarAlturas(vida.alturas)
     } catch (error) {
       console.warn(error)
-      if (quien === nuevo) $('#historia').textContent = presentacion + cerca + (elegido === null ? 'No encontramos este satélite. Puede que el link esté mal copiado.' : 'No pudimos cargar su historia. Probá de nuevo en un rato.')
+      if (quien === nuevo) $('#historia').textContent = presentacion() + cerca + (elegido === null ? 'No encontramos este satélite. Puede que el link esté mal copiado.' : 'No pudimos cargar su historia. Probá de nuevo en un rato.')
     }
   }
   const familia = () => quien?.lanzamiento ? indices(i => i !== elegido && dato(i, 'lanzamiento') === quien.lanzamiento) : []
@@ -178,6 +193,7 @@ async function empezar() {
       : 'Este navegador no puede mostrar el mundo 3D, pero podés buscar un satélite y conocer su vida.')
   }
   function mostrarGrupo(cuales, color, mensaje, boton, alVolver) {
+    intento++
     soltar()
     mundo.resaltar(cuales, color)
     $('#entrada').hidden = true
@@ -187,23 +203,23 @@ async function empezar() {
     $('#todos').onclick = alVolver
     $('#todos').focus({ preventScroll: true })
   }
+  $('#numeros').append(Object.assign($('#creditos').cloneNode(true), { id: '' })) // también a la vista de quien llega por un link
   const bajando = indices(i => dato(i, 'estado') === 'bajando')
   $('#cayendo').hidden = bajando.length === 0
   $('#cayendo').textContent = `Ver los que están cayendo (${numero.format(bajando.length)})`
   $('#cayendo').addEventListener('click', () => mostrarGrupo(bajando, CAYENDO,
     'Estos están bajando y van a quemarse en la atmósfera. Tocá uno para conocerlo.', 'Ver todos', () => mostrarEntrada()))
   $('#hermanos').addEventListener('click', () => {
-    const { norad, lanzamiento, original } = quien, nombre = $('#nombre').textContent, cuales = familia()
+    const { norad, lanzamiento, original } = quien, propio = nombreDe(quien), nombre = propio || original, cuales = familia()
     mostrarGrupo(cuales, HERMANOS, cuales.length === 1 ? `Este subió en el mismo cohete que ${nombre}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${nombre}.`,
-      `Volver a ${nombre}`, () => ir({ norad, lanzamiento, nombre: nombre === original ? '' : nombre }))
+      `Volver a ${nombre}`, () => ir({ norad, lanzamiento, nombre: propio }))
   })
 
   /** Va a un satélite por su número: si ya no vuela, muestra solo su historia. */
   function ir({ norad, lanzamiento, nombre }) {
     const i = filas.findIndex(fila => fila[campos.indexOf('norad')] === norad)
     if (i >= 0) return elegir(i, nombre)
-    mundo.resaltar(null)
-    abrirFicha({ norad, lanzamiento, original: `Starlink número ${norad}` }, nombre)
+    soloHistoria({ norad, lanzamiento, original: `Starlink número ${norad}`, apodo: nombre })
   }
   function abrirEnlace() {
     const pedido = leer(location.search)
@@ -213,13 +229,14 @@ async function empezar() {
   // ---- adoptar
   let origen = null
   function adoptarCerca(lat, lon, lugar) {
-    origen = { lat, lon, lugar }
+    origen = { lat, lon, lugar, intento: ++intento }
     reloj.volverAAhora() // el más cercano de verdad, ahora mismo
     mostrarRitmo()
     trabajador.postMessage({ tipo: 'cercano', t: Date.now(), lat, lon })
   }
   function presentar({ indice, distanciaKm }) {
-    if (quien) return // mientras tanto eligió otro
+    if (origen.intento !== intento) return // mientras tanto eligió otra cosa
+    origen.indice = indice
     const { lat, lon, lugar } = origen, distancia = `${numero.format(distanciaKm)} km`
     mundo.hilo(lat, lon, indice)
     mundo.volarA(lat - Math.sign(lat) * 6, lon + 2, 1.4) // en diagonal, para que se vea el hilo
@@ -233,14 +250,15 @@ async function empezar() {
     }, quieto || !con3D ? 0 : 4200)
   }
   $('#ubicarme').addEventListener('click', () => {
+    const este = ++intento
     const sinPermiso = () => {
       $('#ayuda').textContent = 'No pudimos ver dónde estás. Escribí tu ciudad y lo buscamos igual.'
       $('#donde').focus()
     }
     if (!navigator.geolocation) return sinPermiso()
     $('#ayuda').textContent = 'Esperando tu permiso. Tu ubicación no sale de este navegador.'
-    navigator.geolocation.getCurrentPosition(({ coords }) => { if (!quien) adoptarCerca(coords.latitude, coords.longitude, '') },
-      () => { if (!quien) sinPermiso() }, { timeout: 15_000, maximumAge: 3_600_000 })
+    navigator.geolocation.getCurrentPosition(({ coords }) => { if (este === intento) adoptarCerca(coords.latitude, coords.longitude, '') },
+      () => { if (este === intento) sinPermiso() }, { timeout: 15_000, maximumAge: 3_600_000 })
   })
   for (const [ciudad] of CIUDADES) $('#ciudades').append(new Option(ciudad, ciudad))
   $('#buscador').addEventListener('submit', e => {
@@ -270,6 +288,7 @@ async function empezar() {
     const nombre = limpiarNombre($('#apodo').value)
     if (!nombre) return $('#apodo').focus()
     adopcion.guardar({ norad: quien.norad, lanzamiento: quien.lanzamiento, nombre })
+    quien.apodo = nombre
     $('#nombre').textContent = nombre
     $('#adoptar').textContent = 'Cambiarle el nombre'
     $('#adoptar').hidden = false
@@ -278,7 +297,7 @@ async function empezar() {
     $('#compartir').focus({ preventScroll: true })
   })
   $('#compartir').addEventListener('click', async () => {
-    const nombre = $('#nombre').textContent, propio = nombre === quien.original ? '' : nombre
+    const propio = nombreDe(quien), nombre = propio || quien.original
     const url = location.origin + location.pathname + armar({ norad: quien.norad, lanzamiento: quien.lanzamiento, nombre: propio })
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       return navigator.share({ title: `${nombre}, un Starlink`, url }).catch(() => {}) // canceló: no hay nada que avisar
@@ -308,12 +327,12 @@ async function empezar() {
     $('#n-t').textContent = `${minutos} min ${segundos} s`
     $('#n-i').textContent = `${dos.format(forma.inclinacion)}°`
     $('#n-x').textContent = cinco.format(forma.excentricidad)
-    $('#modelo').textContent = `Starlink ${MODELOS[dato(elegido, 'tipo')]?.nombre ?? ''}${masa ? `, ${numero.format(masa)} kg` : ''}${largo ? ` y ${numero.format(largo)} m de punta a punta` : ''}`
+    $('#modelo').textContent = `Starlink ${nombreModelo(dato(elegido, 'tipo'), masa)}${masa ? `, ${numero.format(masa)} kg` : ''}${largo ? ` y ${numero.format(largo)} m de punta a punta` : ''}`
     $('#constantes').textContent = `μ = 398.600 km³/s², la gravedad de la Tierra. R = 6.378 km, su radio. a = ${numero.format(forma.a)} km, el radio medio de la órbita. El satélite está dibujado mucho más grande de lo que es.${masa ? ` Esa energía es la de ${uno.format(masa * 398600.4418e6 / forma.a / 2 / 4.184e9)} toneladas de TNT.` : ''}`
   }
   function mostrarNumeros() {
     const posicion = mundo.posicion(elegido)
-    if (Math.hypot(...posicion) < .5) return // no se pudo calcular
+    if (Math.hypot(...posicion) < .5) return void ($('#vuelo').textContent = 'No pudimos calcular dónde está.')
     const { h, v, lat, lon } = enVivo(forma, posicion), masa = dato(elegido, 'masa_kg')
     $('#vuelo').textContent = `Va a ${numero.format(v * 3600)} km/h, a ${numero.format(h)} km de altura`
     if (!$('#numeros').open) return
@@ -367,7 +386,6 @@ async function empezar() {
     mostrarRitmo()
   })
 
-  mostrarEntrada()
   traer('datos/resumen.json').then(({ generado }) => {
     const aviso = avisoAtraso(generado, hoy())
     $('#aviso').hidden = !aviso

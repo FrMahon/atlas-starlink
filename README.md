@@ -15,7 +15,7 @@ Proyecto independiente, sin relación con SpaceX.
 ## Qué se puede hacer
 
 - Adoptar el más cercano a tu ubicación o a una ciudad, ponerle nombre y compartirlo con un link.
-- Tocar cualquier satélite y volar con él. El modelo cambia según sea V1.5, V2 Mini o V3.
+- Tocar cualquier satélite y volar con él. El modelo cambia según sea V1, V2 Mini o V3.
 - Ver sus números en vivo con la fórmula de cada uno, y su recorrido de la próxima vuelta.
 - Encender a los que subieron en el mismo cohete, o a los que están cayendo.
 
@@ -43,6 +43,8 @@ Dagster lo orquesta y GitHub Actions lo corre una vez por día.
 - **Estado:** si un satélite sube, baja o se mantiene sale de comparar sus alturas en el tiempo. Que falte
   en CelesTrak no alcanza para darlo por caído: lo tiene que confirmar GCAT.
 - **Crudo:** la respuesta de cada fuente queda guardada 30 días, sin tocar.
+- **Fuentes caídas:** si Launch Library no responde, se sigue con los lanzamientos ya guardados. Si falla
+  CelesTrak o GCAT, ese día no se publica.
 - **Nubes:** son un adorno. Si la NASA no responde, la página sale despejada.
 
 | Control | Qué exige | Si falla |

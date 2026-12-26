@@ -22,10 +22,10 @@ def corrida(muestras, tmp_path, monkeypatch):
 
     monkeypatch.setattr(nubes, "bajar", sin_internet)
 
-    def correr(dia, orbitas=None):
+    def correr(dia, orbitas=None, sin=""):
         monkeypatch.setenv("ADOPTA_DIA", dia)
         crudo = tmp_path / "datos" / "crudo" / dia
-        shutil.copytree(muestras, crudo)
+        shutil.copytree(muestras, crudo, ignore=shutil.ignore_patterns(sin))
         if orbitas:
             (crudo / "starlink.json").write_text(json.dumps(orbitas))
         trabajo = definitions.defs.resolve_job_def("diario")
@@ -85,3 +85,29 @@ def test_control_leve_avisa_pero_no_frena(corrida, muestras):
     avisos = {e.check_name: e.severity for e in resultado.get_asset_check_evaluations() if not e.passed}
     assert resultado.success and "archivos_pagina" in hechos
     assert avisos == {"catalogo_al_dia": dg.AssetCheckSeverity.WARN}
+
+
+
+@pytest.fixture
+def sin_launch_library(monkeypatch):
+    def rechazar(crudo, hay_guardados):
+        raise FuenteError("respondió 429")
+
+    monkeypatch.setattr(definitions.fuentes, "bajar_lanzamientos", rechazar)
+
+
+def test_sin_launch_library_ni_guardado_frena(corrida, sin_launch_library):
+    correr, _ = corrida
+    resultado, _ = correr("2026-12-26", sin="lanzamientos_*")
+    assert not resultado.success
+
+
+def test_sin_launch_library_sigue_con_lo_guardado(corrida, request):
+    correr, carpeta = corrida
+    assert correr("2026-12-25")[0].success
+    request.getfixturevalue("sin_launch_library")
+    resultado, hechos = correr("2026-12-26", sin="lanzamientos_*")
+    assert resultado.success and "archivos_pagina" in hechos
+    assert (carpeta / "datos" / "fotos" / "2026-12-26.parquet").exists()
+    vida = json.loads(next((carpeta / "salida").glob("lanzamientos.json")).read_text(encoding="utf-8"))
+    assert vida and all(l["propulsor"] for l in vida.values())
