@@ -14,23 +14,52 @@
 <script type="module" src="build/main.js"></script>
 </head>
 <body>
-<canvas id="mundo" aria-label="La Tierra vista desde el espacio, con los satélites Starlink moviéndose alrededor"></canvas>
+<canvas id="mundo" tabindex="-1" aria-label="La Tierra vista desde el espacio, con los satélites Starlink moviéndose alrededor"></canvas>
 <div id="etiqueta" aria-hidden="true" hidden></div>
 
 <header>
   <h1>Adoptá un Starlink</h1>
   <p id="ayuda" role="status">Buscando los satélites…</p>
+  <p id="aviso" hidden></p>
+  <div id="entrada" hidden>
+    <button type="button" id="mio" hidden></button>
+    <button type="button" id="ubicarme">Adoptar el que pasa más cerca mío</button>
+    <form id="buscador">
+      <label for="donde">O escribí tu ciudad, o el número de un Starlink</label>
+      <span><input id="donde" list="ciudades" autocomplete="off" enterkeyhint="search"><button>Buscar</button></span>
+      <datalist id="ciudades"></datalist>
+    </form>
+    <button type="button" id="cayendo" class="del-mundo" hidden></button>
+  </div>
+  <button type="button" id="todos" hidden></button>
 </header>
 
-<section id="elegido" aria-live="polite" hidden>
-  <h2 id="nombre"></h2>
+<section id="elegido" aria-labelledby="nombre" hidden>
+  <h2 id="nombre" tabindex="-1"></h2>
   <p id="modelo"></p>
-  <p id="vuelo" aria-live="off"></p>
-  <button type="button" id="volver">Volver a la Tierra</button>
+  <p id="vuelo"></p>
+  <div id="vida">
+    <p id="historia"></p>
+    <figure id="alturas" hidden>
+      <svg viewBox="-4 -4 208 48" role="img" aria-label="Altura del satélite en el tiempo"><path/><circle r="3"/></svg>
+      <figcaption></figcaption>
+    </figure>
+  </div>
+  <form id="bautizar" hidden>
+    <label for="apodo">¿Cómo se va a llamar?</label>
+    <span><input id="apodo" maxlength="60" autocomplete="off" required><button>Listo</button></span>
+  </form>
+  <p id="respuesta" role="status"></p>
+  <div class="acciones">
+    <button type="button" id="adoptar"></button>
+    <button type="button" id="compartir">Compartir</button>
+    <button type="button" id="hermanos" class="del-mundo">Ver a sus hermanos</button>
+    <button type="button" id="volver">Volver a la Tierra</button>
+  </div>
 </section>
 
 <details id="numeros" hidden>
-  <summary>Números</summary>
+  <summary>Su ficha</summary>
   <dl>
     <div><dt>Velocidad <math><mi>v</mi><mo>=</mo><msqrt><mi>μ</mi><mo>(</mo><mfrac><mn>2</mn><mi>r</mi></mfrac><mo>−</mo><mfrac><mn>1</mn><mi>a</mi></mfrac><mo>)</mo></msqrt></math></dt><dd id="n-v"></dd></div>
     <div><dt>Altura <math><mi>h</mi><mo>=</mo><mi>r</mi><mo>−</mo><mi>R</mi></math></dt><dd id="n-h"></dd></div>
@@ -51,6 +80,11 @@
   </figure>
   <p id="constantes"></p>
 </details>
+
+<footer>
+  <p>Proyecto independiente, sin relación con SpaceX.</p>
+  <p>Datos de <a href="https://celestrak.org">CelesTrak</a>, <a href="https://planet4589.org/space/gcat">Jonathan McDowell (GCAT)</a> y <a href="https://thespacedevs.com">The Space Devs</a>. Imágenes y nubes de ayer, de la <a href="https://worldview.earthdata.nasa.gov">NASA</a>.</p>
+</footer>
 
 <div id="tiempo">
   <span id="ritmo"></span>

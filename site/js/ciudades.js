@@ -1,0 +1,22 @@
+// Para quien prefiere no dar su ubicación: nombre, latitud, longitud.
+export const CIUDADES = [
+  ['Buenos Aires', -34.61, -58.38], ['La Plata', -34.92, -57.95], ['Bahía Blanca', -38.72, -62.27],
+  ['San Fernando del Valle de Catamarca', -28.47, -65.79], ['Resistencia', -27.45, -58.99], ['Rawson', -43.3, -65.1],
+  ['Córdoba', -31.42, -64.18], ['Corrientes', -27.47, -58.83], ['Paraná', -31.73, -60.53], ['Formosa', -26.18, -58.18],
+  ['San Salvador de Jujuy', -24.19, -65.3], ['Santa Rosa', -36.62, -64.29], ['La Rioja', -29.41, -66.86],
+  ['Mendoza', -32.89, -68.84], ['Posadas', -27.37, -55.9], ['Neuquén', -38.95, -68.06], ['Viedma', -40.81, -63.0],
+  ['Salta', -24.79, -65.41], ['San Juan', -31.54, -68.52], ['San Luis', -33.3, -66.34], ['Río Gallegos', -51.62, -69.22],
+  ['Santa Fe', -31.63, -60.7], ['Santiago del Estero', -27.8, -64.26], ['Ushuaia', -54.8, -68.3], ['San Miguel de Tucumán', -26.82, -65.22],
+  ['Rosario', -32.95, -60.64], ['Mar del Plata', -38.0, -57.56], ['Bariloche', -41.13, -71.31],
+  ['Montevideo', -34.9, -56.16], ['Asunción', -25.26, -57.58], ['Santiago de Chile', -33.45, -70.67], ['La Paz', -16.5, -68.15],
+  ['São Paulo', -23.55, -46.63], ['Río de Janeiro', -22.91, -43.17], ['Lima', -12.05, -77.04], ['Quito', -.18, -78.47],
+  ['Bogotá', 4.71, -74.07], ['Caracas', 10.48, -66.9], ['Ciudad de Panamá', 8.98, -79.52], ['San José de Costa Rica', 9.93, -84.08],
+  ['La Habana', 23.11, -82.37], ['Santo Domingo', 18.49, -69.93], ['Ciudad de México', 19.43, -99.13], ['Guadalajara', 20.67, -103.35],
+  ['Miami', 25.76, -80.19], ['Nueva York', 40.71, -74.01], ['Chicago', 41.88, -87.63], ['Los Ángeles', 34.05, -118.24],
+  ['Toronto', 43.65, -79.38], ['Madrid', 40.42, -3.7], ['Barcelona', 41.39, 2.17], ['Lisboa', 38.72, -9.14], ['Londres', 51.51, -.13],
+  ['París', 48.86, 2.35], ['Roma', 41.9, 12.5], ['Berlín', 52.52, 13.4], ['Ámsterdam', 52.37, 4.9], ['Estocolmo', 59.33, 18.07],
+  ['Atenas', 37.98, 23.73], ['Estambul', 41.01, 28.98], ['El Cairo', 30.04, 31.24], ['Lagos', 6.52, 3.38], ['Nairobi', -1.29, 36.82],
+  ['Ciudad del Cabo', -33.92, 18.42], ['Dubái', 25.2, 55.27], ['Nueva Delhi', 28.61, 77.21], ['Bangkok', 13.76, 100.5],
+  ['Singapur', 1.35, 103.82], ['Pekín', 39.9, 116.41], ['Seúl', 37.57, 126.98], ['Tokio', 35.68, 139.69], ['Sídney', -33.87, 151.21],
+  ['Auckland', -36.85, 174.76],
+]

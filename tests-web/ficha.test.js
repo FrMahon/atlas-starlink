@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { CIUDADES } from '../site/js/ciudades.js'
+import { avisoAtraso, buscar, frases, sinSigla, trazo } from '../site/js/ficha.js'
+
+const HOY = '2026-12-26'
+const lanzamiento = { fecha: '2019-05-24', base: 'Cape Canaveral SFS, FL, USA', propulsor: 'B1049', vuelo: 3, vuelos_totales: 11, en_orbita: 10, caidos: 50 }
+const vida = { nombre: 'STARLINK-31', nacimiento: '2019-05-24', caida: null, estado: 'estable', alturas: [['2026-12-26', 346.9]] }
+
+test('un caído cuenta cuánto vivió y cuándo se quemó, sin altura', () => {
+  const texto = frases({ ...vida, estado: 'reentrado', caida: '2020-10-01' }, lanzamiento, HOY).join(' ')
+  assert.match(texto, /Vivió 496 días/)
+  assert.match(texto, /1 de octubre de 2020/)
+  assert.doesNotMatch(texto, /altura/)
+  assert.match(texto, /10 siguen dando vueltas y 49 ya cayeron/) // él mismo no se cuenta
+})
+
+test('sin historia todavía, lo dice', () => {
+  assert.ok(frases({ ...vida, estado: 'sin_historia' }, lanzamiento, HOY).includes('Todavía estoy aprendiendo cómo se mueve.'))
+})
+
+test('cuenta de dónde salió, en qué cohete y cuántos hermanos tiene', () => {
+  const texto = frases(vida, lanzamiento, HOY).join(' ')
+  assert.match(texto, /24 de mayo de 2019 desde Cabo Cañaveral, Florida/)
+  assert.match(texto, /B1049/)
+  assert.match(texto, /tercer vuelo/)
+  assert.match(texto, /9 siguen dando vueltas y 50 ya cayeron/)
+})
+
+test('con un solo hermano habla en singular, y sin hermanos no inventa', () => {
+  assert.match(frases(vida, { ...lanzamiento, en_orbita: 2, caidos: 1 }, HOY).join(' '), /1 sigue dando vueltas y 1 ya cayó/)
+  assert.match(frases(vida, { ...lanzamiento, en_orbita: 2, caidos: 0 }, HOY).join(' '), /1 hermano, que sigue dando vueltas/)
+  assert.doesNotMatch(frases(vida, { ...lanzamiento, en_orbita: 1, caidos: 0 }, HOY).join(' '), /hermano/)
+})
+
+test('cuenta cuando da señal a los celulares, sin mostrar la sigla', () => {
+  const texto = frases({ ...vida, nombre: 'STARLINK-11388 [DTC]' }, lanzamiento, HOY).join(' ')
+  assert.match(texto, /directo a los celulares/)
+  assert.equal(sinSigla('STARLINK-11388 [DTC]'), 'STARLINK-11388')
+  assert.equal(sinSigla('STARLINK-31'), 'STARLINK-31')
+})
+
+test('sin los datos del lanzamiento muestra lo que hay', () => {
+  const texto = frases(vida, undefined, HOY).join(' ')
+  assert.match(texto, /24 de mayo de 2019/)
+  assert.doesNotMatch(texto, /undefined|null|NaN/)
+})
+
+test('avisa cuando los datos quedaron viejos', () => {
+  assert.equal(avisoAtraso('2026-12-26', '2026-12-26'), null)
+  assert.equal(avisoAtraso('2026-12-23', '2026-12-26'), null)
+  assert.match(avisoAtraso('2026-12-22', '2026-12-26'), /22 de diciembre de 2026/)
+})
+
+test('el buscador entiende ciudades sin tildes y satélites con o sin el nombre completo', () => {
+  const nombres = ['STARLINK-1008', 'STARLINK-31', 'STARLINK-310']
+  assert.equal(buscar('cordoba', nombres).ciudad[0], 'Córdoba')
+  assert.equal(buscar(' Bahía Blanca ', nombres).ciudad[0], 'Bahía Blanca')
+  assert.equal(buscar('31', nombres).indice, 1)
+  assert.equal(buscar('starlink 1008', nombres).indice, 0)
+  assert.equal(buscar('tok', nombres).ciudad[0], 'Tokio') // alcanza con el comienzo si no hay dudas
+  assert.equal(buscar('xyz', nombres), null)
+  assert.equal(buscar('', nombres), null)
+})
+
+test('las ciudades tienen coordenadas posibles y no se repiten', () => {
+  assert.ok(CIUDADES.length >= 60)
+  assert.equal(new Set(CIUDADES.map(c => c[0])).size, CIUDADES.length)
+  for (const [nombre, lat, lon] of CIUDADES) assert.ok(Math.abs(lat) < 70 && Math.abs(lon) <= 180, nombre)
+})
+
+test('la línea de altura va de punta a punta y no exagera cambios chicos', () => {
+  const p = trazo([['2026-12-01', 550], ['2026-12-02', 551], ['2026-12-11', 550]], 200, 40)
+  assert.deepEqual(p.map(q => q[0]), [0, 20, 200]) // el eje es el tiempo, no el orden
+  assert.ok(Math.abs(p[1][1] - p[0][1]) <= 4 + 1e-9) // 1 km sobre un mínimo de 10
+  const [alto, bajo] = trazo([['2026-12-01', 550], ['2026-12-11', 300]], 200, 40)
+  assert.deepEqual([alto, bajo], [[0, 0], [200, 40]])
+})

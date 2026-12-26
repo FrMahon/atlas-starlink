@@ -17,13 +17,32 @@ body { background: #03050f; color: var(--claro); font: 400 1rem/1.45 Archivo, sa
 #mundo.sobre { cursor: pointer }
 
 header, #elegido, #tiempo { position: fixed; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
-header { left: var(--x); top: max(1.4rem, env(safe-area-inset-top)); pointer-events: none }
+header { left: var(--x); top: max(1.4rem, env(safe-area-inset-top)); width: min(21rem, calc(100vw - 3rem)); pointer-events: none }
 h1 { font-size: 1rem; font-weight: 640; font-stretch: 112% }
-#ayuda { color: var(--suave); max-width: 19rem; text-wrap: pretty }
+#ayuda { color: var(--suave); text-wrap: pretty }
+#aviso { margin-top: .5rem; color: #ffc58f; text-wrap: pretty }
+#entrada { margin-top: .5rem }
+#entrada > button { display: block }
+form { margin-block: .35rem; pointer-events: auto }
+label { display: block; color: var(--suave); font-size: .92rem }
+form span { display: flex; gap: 1rem; align-items: center }
+input { flex: 1; min-width: 0; font: inherit; color: var(--claro); background: #03050f80; border: 0; border-bottom: 1px solid var(--suave); border-radius: 0; padding: .45rem .2rem }
+input:focus-visible { outline: 0; border-color: var(--rosa); box-shadow: 0 1px 0 var(--rosa) }
 
-#elegido { left: var(--x); bottom: var(--y); pointer-events: none }
-h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%; line-height: 1.05; letter-spacing: -.02em }
+#elegido { left: var(--x); bottom: var(--y); width: min(27rem, calc(100vw - 3rem)); pointer-events: none }
+h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere }
 #modelo { margin-top: .4rem }
+#historia { text-wrap: pretty }
+#respuesta { color: var(--suave); margin-top: .35rem }
+.acciones { display: flex; flex-wrap: wrap; column-gap: 1.4rem; margin-top: .2rem }
+#alturas { width: 15rem; margin-top: .5rem; pointer-events: auto }
+#alturas svg { background: none; overflow: visible }
+#alturas path { fill: none; stroke: var(--claro); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round }
+#alturas circle { fill: var(--rosa) }
+
+footer { position: fixed; left: var(--x); bottom: var(--y); max-width: 25rem; color: var(--suave); font-size: .84rem; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; pointer-events: none }
+footer a { color: inherit; pointer-events: auto }
+.sin-mundo #mundo, .sin-mundo .del-mundo, .sin-mundo #tiempo { display: none }
 #vuelo { margin-bottom: .4rem; color: var(--suave); font-variant-numeric: tabular-nums }
 
 #tiempo { right: max(1.5rem, env(safe-area-inset-right)); bottom: var(--y); text-align: right; color: var(--suave) }
@@ -31,12 +50,14 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%
 button { font: inherit; color: var(--claro); background: none; border: 0; padding: .55rem 0; cursor: pointer; pointer-events: auto; text-shadow: inherit; text-decoration: underline; text-decoration-color: #a3b1cd80; text-underline-offset: .3em }
 button:hover { text-decoration-color: var(--rosa) }
 :focus-visible { outline: 2px solid var(--claro); outline-offset: 4px }
+#nombre:focus-visible, #mundo:focus-visible { outline: 0 } /* reciben el foco solas; no son controles */
 
 /* sombras detrás de los textos: que se lean aunque abajo haya nubes blancas */
-header::before, #elegido::before, #tiempo::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none }
-header::before { background: radial-gradient(34rem 13rem at 0 0, #03050fc0, transparent) }
-#tiempo::before { background: radial-gradient(26rem 13rem at 100% 100%, #03050fc0, transparent) }
-#elegido::before { background: radial-gradient(44rem 20rem at 0 100%, #03050fd9, transparent), linear-gradient(to left, #03050fd9 14rem, transparent 34rem) }
+header::before, #elegido::before, #tiempo::before, footer::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none }
+header::before { background: radial-gradient(36rem 20rem at 0 0, #03050fe0 20%, transparent) }
+#tiempo::before { background: radial-gradient(28rem 14rem at 100% 100%, #03050fe0 20%, transparent) }
+footer::before { background: radial-gradient(38rem 15rem at 0 100%, #03050fe0 20%, transparent) }
+#elegido::before { background: radial-gradient(46rem 34rem at 0 100%, #03050fe6 25%, transparent), linear-gradient(to left, #03050fd9 14rem, transparent 34rem) }
 
 #etiqueta { position: fixed; left: 0; top: 0; padding-left: 1.2rem; font-size: .92rem; font-weight: 560; pointer-events: none; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; white-space: nowrap }
 #etiqueta::before { content: ''; position: absolute; left: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border: 1.5px solid var(--claro); border-radius: 50% }
@@ -62,7 +83,10 @@ figcaption, #constantes { margin-top: .5rem; color: var(--suave); font-size: .84
   #numeros summary::-webkit-details-marker { display: none }
 }
 @media (max-width: 40rem) {
-  #numeros[open] { inset: 0; width: auto; max-height: none; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem var(--y); background: #03050fe6; outline: 0 }
-  #elegido::before { background: linear-gradient(to top, #03050fd9 10rem, transparent 24rem) }
+  #numeros[open] { inset: 0; width: auto; max-height: none; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem var(--y); background: #03050ff2; outline: 0 }
+  #elegido::before { background: linear-gradient(to top, #03050fe6 14rem, transparent 28rem) }
+  footer { bottom: calc(var(--y) + 4.6rem) }
+  #tiempo::before { background: none } /* taparía los botones, que quedan justo arriba */
+  footer::before { background: linear-gradient(to top, #03050fe6 14rem, transparent 22rem) }
   #elegido { bottom: calc(var(--y) + 4.6rem) }
 }

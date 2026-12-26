@@ -18,8 +18,8 @@ const EN_ORBITA = /* glsl */ `
   }`
 
 const VERTICE_FLOTA = /* glsl */ `
-  attribute vec3 posB; attribute float luz; attribute float elegido;
-  uniform float mezcla, escala, aparecer; varying vec4 vColor; varying float vElegido;
+  attribute vec3 posB; attribute float luz, elegido, grupo;
+  uniform float mezcla, escala, aparecer, filtro; uniform vec3 tinta; varying vec4 vColor; varying float vElegido;
   ${EN_ORBITA}
   void main() {
     vec4 p = modelViewMatrix * vec4(enOrbita(position, posB, mezcla), 1.);
@@ -28,6 +28,10 @@ const VERTICE_FLOTA = /* glsl */ `
     vColor = mix(vec4(.3, .4, .8, .3), vec4(.88, .94, 1., 1.), luz);
     vColor.a *= aparecer;
     float tam = 3.2 * clamp(2.4 / -p.z, .75, 2.6);
+    if (filtro > .5) { // solo se destacan los del grupo
+      vColor = grupo > .5 ? vec4(tinta, aparecer) : vec4(vColor.rgb, vColor.a * .16);
+      if (grupo > .5) tam = max(tam * 2.2, 11.);
+    }
     // de lejos, el elegido lleva un aro; de cerca lo reemplaza el modelo
     if (elegido > .5) { vColor = vec4(1., .11, .2, smoothstep(.35, .9, -p.z)); tam = 17.; }
     gl_PointSize = escala * tam;
@@ -44,13 +48,14 @@ const FRAGMENTO_FLOTA = /* glsl */ `
   }`
 
 const VERTICE_ESTELA = /* glsl */ `
-  attribute vec3 posA, posB; attribute float luz; attribute float elegido;
-  uniform float mezcla, cola, aparecer; varying vec4 vColor;
+  attribute vec3 posA, posB; attribute float luz, elegido, grupo;
+  uniform float mezcla, cola, aparecer, filtro; uniform vec3 tinta; varying vec4 vColor;
   ${EN_ORBITA}
   void main() {
     gl_Position = projectionMatrix * modelViewMatrix * vec4(enOrbita(posA, posB, mezcla - position.x * cola), 1.);
     float a = (1. - position.x) * mix(.08, .34, luz) * aparecer;
     vColor = vec4(mix(vec3(.35, .5, .95), vec3(.7, .84, 1.), luz), elegido > .5 ? 0. : a);
+    if (filtro > .5) vColor = grupo > .5 ? vec4(tinta, (1. - position.x) * .6) : vec4(vColor.rgb, vColor.a * .12);
   }`
 
 const FRAGMENTO_COLOR = /* glsl */ `
@@ -129,14 +134,14 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   escena.environment = crearReflejos(pintor)
 
   // ---- Flota: un punto y una estela por satélite
-  const comunes = { mezcla: { value: 0 }, cola: { value: 0 }, escala: { value: 1 }, aparecer: { value: quieto ? 1 : 0 } }
+  const comunes = { mezcla: { value: 0 }, cola: { value: 0 }, escala: { value: 1 }, aparecer: { value: quieto ? 1 : 0 }, filtro: { value: 0 }, tinta: { value: new THREE.Color() } }
   const a = new Float32Array(cantidad * 3), b = new Float32Array(cantidad * 3)
-  const luz = new Float32Array(cantidad), elegido = new Float32Array(cantidad)
+  const luz = new Float32Array(cantidad), elegido = new Float32Array(cantidad), grupo = new Float32Array(cantidad)
   const puntos = new THREE.BufferGeometry(), estelas = new THREE.InstancedBufferGeometry()
   estelas.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0]), 3))
   estelas.instanceCount = cantidad
   const atributos = []
-  for (const [enPuntos, enEstelas, datos, ancho] of [['position', 'posA', a, 3], ['posB', 'posB', b, 3], ['luz', 'luz', luz, 1], ['elegido', 'elegido', elegido, 1]]) {
+  for (const [enPuntos, enEstelas, datos, ancho] of [['position', 'posA', a, 3], ['posB', 'posB', b, 3], ['luz', 'luz', luz, 1], ['elegido', 'elegido', elegido, 1], ['grupo', 'grupo', grupo, 1]]) {
     const uno = new THREE.BufferAttribute(datos, ancho), otro = new THREE.InstancedBufferAttribute(datos, ancho)
     puntos.setAttribute(enPuntos, uno)
     estelas.setAttribute(enEstelas, otro)
@@ -215,6 +220,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     const c = camara.position, haciaP = new THREE.Vector3(), punto = new THREE.Vector3()
     let mejor = -1, minima = radio
     for (let i = 0; i < cantidad; i++) {
+      if (comunes.filtro.value && !grupo[i]) continue
       donde(i, punto)
       const w = m[3] * punto.x + m[7] * punto.y + m[11] * punto.z + m[15]
       if (w <= 0 || punto.lengthSq() < 1) continue
@@ -285,7 +291,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       // en la sombra de la Tierra se apaga, sin desaparecer
       luzSol.intensity = 3.6 * claridad
       const deDia = THREE.MathUtils.smoothstep(suelo.dot(sol.value), -.25, .35)
-      escena.environmentIntensity = .1 + .9 * deDia
+      escena.environmentIntensity = .32 + .68 * deDia
       escena.environmentRotation.setFromQuaternion(marco)
       // por debajo del satélite se puede pasar mientras la cámara no toque el suelo
       giroCercano.maxPolarAngle = Math.PI / 2 + Math.asin(Math.min((modelo.position.length() - 1.012) / cercana.position.length(), .93))
@@ -329,8 +335,9 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       camino.material.uniforms.ahora.value = minutosDelCamino
       moverCamara()
       if (atado) {
-        const punta = donde(atado.indice).sub(atado.casa)
-        hilo.scale.set(1, punta.length(), 1)
+        const punta = donde(atado.indice), fino = THREE.MathUtils.clamp(camara.position.distanceTo(punta), .02, 1)
+        punta.sub(atado.casa)
+        hilo.scale.set(fino, punta.length(), fino) // de cerca, que siga siendo un hilo
         hilo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), punta.normalize())
         hilo.visible = punta.dot(atado.casa) > 0 // cuando baja del horizonte, el hilo se suelta
       }
@@ -391,6 +398,15 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       casa.position.copy(suelo).multiplyScalar(1.002)
       casa.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), suelo)
       casa.visible = true
+    },
+    /** Enciende unos satélites y apaga el resto; con null vuelven todos. */
+    resaltar(indices, color) {
+      comunes.filtro.value = indices ? 1 : 0
+      if (!indices) return
+      comunes.tinta.value.set(color)
+      grupo.fill(0)
+      for (const i of indices) grupo[i] = 1
+      for (const atributo of atributos) atributo.needsUpdate = true
     },
     soltarHilo() { atado = null; hilo.visible = casa.visible = false },
 
