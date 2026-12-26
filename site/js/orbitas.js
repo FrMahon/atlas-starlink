@@ -58,3 +58,17 @@ export function masCercano(satrecs, fecha, lat, lon) {
   })
   return mejor && { indice: mejor.indice, distanciaKm: mejor.distanciaKm, elevacion: mejor.elevacion }
 }
+
+const MINUTOS_ANTES = 12, MINUTOS_DESPUES = 96
+
+/** Por dónde pasó y va a pasar, visto desde el suelo. `desde` son los minutos respecto de la fecha. */
+export function camino(satrec, fecha) {
+  const desde = []
+  for (let minuto = -MINUTOS_ANTES; minuto <= MINUTOS_DESPUES; minuto += .5) desde.push(minuto)
+  const puntos = new Float32Array(desde.length * 3), luz = new Float32Array(1)
+  desde.forEach((minuto, i) =>
+    calcular([satrec], new Date(fecha.getTime() + minuto * 60000), puntos.subarray(i * 3, i * 3 + 3), luz))
+  return { puntos, desde }
+}
+
+export const velocidadKmh = alturaKm => Math.sqrt(398600.4418 / (RADIO_KM + alturaKm)) * 3600

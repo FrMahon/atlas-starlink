@@ -1,41 +1,39 @@
 @font-face { font-family: Archivo; src: url(fuentes/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap }
-@font-face { font-family: 'Gochi Hand'; src: url(fuentes/gochi-hand.woff2) format('woff2'); font-display: swap }
 
 :root {
-  --espacio: #050818;
-  --claro: #e4ecf8;
-  --suave: #9fb0cf;
-  --sello: #ff5c7c;
-  --borde: max(1.25rem, env(safe-area-inset-left));
+  --claro: #eef3fc;
+  --suave: #a3b1cd;
+  --rosa: #ff5c7c;
+  --x: max(1.5rem, env(safe-area-inset-left));
+  --y: max(1.5rem, env(safe-area-inset-bottom));
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
 html, body { height: 100% }
-body { background: var(--espacio); color: var(--claro); font: 400 1rem/1.5 Archivo, sans-serif; overflow: hidden }
-#mundo { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab }
+body { background: #03050f; color: var(--claro); font: 400 1rem/1.45 Archivo, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased }
+#mundo { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -4px }
 #mundo:active { cursor: grabbing }
+#mundo.sobre { cursor: pointer }
 
-main { position: relative; pointer-events: none }
-#entrada { padding: clamp(1.25rem, 4vw, 3rem) var(--borde); max-width: 30rem }
-h1 { font-size: clamp(2.1rem, 5.2vw, 3.6rem); font-weight: 640; font-stretch: 118%; line-height: 1; letter-spacing: -.02em; text-wrap: balance }
-#cuantos { margin-top: .9rem; max-width: 24rem; color: var(--suave); font-size: 1.06rem; text-wrap: pretty }
+header, #elegido, #tiempo { position: fixed; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
+header { left: var(--x); top: max(1.4rem, env(safe-area-inset-top)); pointer-events: none }
+h1 { font-size: 1rem; font-weight: 640; font-stretch: 112% }
+#ayuda { color: var(--suave); max-width: 19rem; text-wrap: pretty }
 
-#tiempo { position: fixed; left: var(--borde); bottom: max(1.25rem, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.4rem }
-/* que se lea aunque la Tierra pase por atrás */
-body::after { content: ''; position: fixed; inset: auto 0 0; height: 9rem; background: linear-gradient(transparent, #050818e0 75%); pointer-events: none }
-#tiempo { z-index: 1 }
-#reloj { font-variant-numeric: tabular-nums; font-weight: 560; min-width: 11.5rem }
-.velocidades { display: flex; gap: 1.1rem }
-.velocidades label { position: relative; cursor: pointer; padding-block: .6rem; color: var(--suave) }
-.velocidades input { position: absolute; inset: 0; opacity: 0; cursor: pointer }
-.velocidades span { padding-bottom: .2rem; border-bottom: 2px solid transparent }
-.velocidades input:checked + span { color: var(--claro); border-color: var(--sello) }
-.velocidades input:focus-visible + span { outline: 2px solid var(--claro); outline-offset: 4px }
-#ahora { font: inherit; color: var(--claro); background: none; border: 0; padding: .6rem 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--suave); text-underline-offset: .25em }
+#elegido { left: var(--x); bottom: var(--y); pointer-events: none }
+h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%; line-height: 1.05; letter-spacing: -.02em }
+#vuelo { margin-block: .35rem .5rem; color: var(--suave); font-variant-numeric: tabular-nums }
+
+#tiempo { right: max(1.5rem, env(safe-area-inset-right)); bottom: var(--y); text-align: right; color: var(--suave) }
+#ritmo { display: block; font-variant-numeric: tabular-nums }
+button { font: inherit; color: var(--claro); background: none; border: 0; padding: .55rem 0; cursor: pointer; pointer-events: auto; text-shadow: inherit; text-decoration: underline; text-decoration-color: #a3b1cd80; text-underline-offset: .3em }
+button:hover { text-decoration-color: var(--rosa) }
 :focus-visible { outline: 2px solid var(--claro); outline-offset: 4px }
 
+#etiqueta { position: fixed; left: 0; top: 0; padding-left: 1.2rem; font-size: .92rem; font-weight: 560; pointer-events: none; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; white-space: nowrap }
+#etiqueta::before { content: ''; position: absolute; left: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border: 1.5px solid var(--claro); border-radius: 50% }
+
 @media (max-width: 40rem) {
-  #tiempo { right: var(--borde); justify-content: space-between; gap: 0 1rem }
-  .velocidades { order: 3; width: 100%; justify-content: space-between }
-  #reloj { min-width: 0 }
+  #elegido { bottom: calc(var(--y) + 4.6rem) }
 }
