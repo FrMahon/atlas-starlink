@@ -47,11 +47,6 @@ def _conexion():
         yield con
 
 
-def _controlar(con):
-    anteriores = [foto for foto in sorted(_fotos().glob("*.parquet")) if foto.stem < str(_hoy())]
-    return controlar(con, anteriores[-1] if anteriores else None, _hoy(), minimo=MINIMO_SATELITES)
-
-
 @dg.asset(group_name="crudo")
 def crudo_orbitas() -> None:
     """Órbita actual de cada Starlink, de CelesTrak."""
@@ -90,8 +85,9 @@ def tablas() -> None:
     specs=[dg.AssetCheckSpec(nombre, asset=tablas, blocking=grave) for nombre, grave in CONTROLES.items()]
 )
 def controles():
+    anteriores = [foto for foto in sorted(_fotos().glob("*.parquet")) if foto.stem < str(_hoy())]
     with _conexion() as con:
-        for control in _controlar(con):
+        for control in controlar(con, anteriores[-1] if anteriores else None, _hoy(), minimo=MINIMO_SATELITES):
             yield dg.AssetCheckResult(
                 asset_key=tablas.key,
                 check_name=control.nombre,
@@ -134,8 +130,7 @@ def archivos_pagina() -> None:
     """Lo que lee la página."""
     cielo = _archivo_nubes()
     with _conexion() as con:
-        publicar(con, Path(os.environ.get("ADOPTA_SALIDA", "site/datos")), _hoy(), _controlar(con),
-                 cielo if cielo.exists() else None)
+        publicar(con, Path(os.environ.get("ADOPTA_SALIDA", "site/datos")), _hoy(), cielo if cielo.exists() else None)
 
 
 defs = dg.Definitions(

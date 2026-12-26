@@ -63,6 +63,17 @@ def test_lanzamientos_incremental(servidor, tmp_path, monkeypatch, hay_guardados
     assert [a.name for a in archivos] == [f"lanzamientos_{i * 100}.json" for i in range(paginas)]
 
 
+@pytest.mark.parametrize("hay_guardados", [True, False])
+def test_lanzamientos_que_no_son_datos(servidor, tmp_path, monkeypatch, hay_guardados):
+    """Una página de mantenimiento con código 200 cuenta como caída, y no queda guardada."""
+    base, respuestas, _ = servidor
+    monkeypatch.setattr(fuentes, "URL_LANZAMIENTOS", base + "/l?offset={offset}")
+    respuestas["/l?offset=0"] = (200, b"<html>en mantenimiento</html>")
+    with pytest.raises(fuentes.FuenteError):
+        fuentes.bajar_lanzamientos(tmp_path, hay_guardados)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_gcat_trae_tambien_el_catalogo_extendido(servidor, tmp_path, monkeypatch):
     """Los satélites con número desde 100000 están en un archivo aparte."""
     base, respuestas, pedidos = servidor

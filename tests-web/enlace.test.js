@@ -20,6 +20,8 @@ test('el nombre es texto corto y de una sola línea', () => {
   assert.equal(limpiarNombre('<img src=x>'), '<img src=x>')
   assert.equal(limpiarNombre('x'.repeat(200)).length, 30)
   assert.equal(limpiarNombre('  Juana\n\tla   loca\u202e '), 'Juana la loca')
+  assert.equal(limpiarNombre('\u200b\u2060 \u061c'), '') // invisible no es un nombre
+  assert.equal(limpiarNombre('👨‍👩‍👧 Pepe'), '👨‍👩‍👧 Pepe') // los emojis compuestos siguen enteros
   assert.equal([...limpiarNombre('🛰'.repeat(40))].length, 30) // sin partir un emoji al medio
   assert.equal(leer('?norad=1&lanzamiento=2024-001&nombre=' + 'x'.repeat(90)).nombre.length, 30)
 })

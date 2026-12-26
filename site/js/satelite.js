@@ -1,5 +1,5 @@
-// Los modelos de Starlink, armados mirando un V1.5 real (California Science Center) y las imágenes que publicó SpaceX.
-// Las medidas generales son las publicadas; el lugar de cada pieza chica y todo el V3 son aproximados.
+// Los modelos de Starlink, armados mirando un V1.5 real (California Science Center), las imágenes que publicó SpaceX
+// y, para las medidas del V3, una foto en órbita con escala (HEO). El lugar de cada pieza chica es aproximado.
 // Medidas en metros. Ejes: x al costado, y hacia arriba (lejos de la Tierra), z hacia atrás.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -29,7 +29,7 @@ const celdas = ({ tono: [r, g, b], columnas, filas, linea, marco, grueso }) => l
   const mitad = ancho / 2, w = (mitad - grueso * 2) / columnas, h = (alto - grueso * 2) / filas
   for (let lado = 0; lado < 2; lado++) {
     for (let x = 0; x < columnas; x++) for (let y = 0; y < filas; y++) {
-      const t = .86 + azar(lado * 997 + x * 31 + y * 7) * .28, px = lado * mitad + grueso + x * w, py = grueso + y * h
+      const t = .97 + azar(lado * 997 + x * 31 + y * 7) * .06, px = lado * mitad + grueso + x * w, py = grueso + y * h
       c.fillStyle = `rgb(${r * t} ${g * t} ${b * t})`
       c.fillRect(px + 1.5, py + 1.5, w - 3, h - 3)
       c.fillStyle = linea // los dos hilos que juntan la corriente
@@ -57,29 +57,23 @@ const panal = (fondo, punto) => lienzo(1024, 1024, (c, ancho, alto) => {
     c.fill()
   }
 }, true)
-/** Película espejada de la cara de arriba: placas oscuras con una junta fina. */
+/** Película de la cara de arriba: placas color bronce con una junta fina. */
 const pelicula = () => lienzo(512, 512, (c, ancho, alto) => {
   c.fillStyle = '#07090d'
   c.fillRect(0, 0, ancho, alto)
   const g = c.createLinearGradient(0, 0, ancho, alto)
-  g.addColorStop(0, '#2c2a28'); g.addColorStop(.5, '#37332f'); g.addColorStop(1, '#262a31')
+  g.addColorStop(0, '#6d6259'); g.addColorStop(.5, '#7d7167'); g.addColorStop(1, '#5f5750')
   c.fillStyle = g
   c.fillRect(7, 7, ancho - 14, alto - 14)
 }, true)
-/** Chapa con costillas y tornillos, como el cuerpo del V1.5. */
-const costillas = () => lienzo(1024, 1024, (c, ancho, alto) => {
-  c.fillStyle = '#50565f'
+/** Chapa lisa del V1.5, con juntas apenas marcadas y tornillos. */
+const chapa = () => lienzo(1024, 1024, (c, ancho, alto) => {
+  c.fillStyle = '#8b939e'
   c.fillRect(0, 0, ancho, alto)
-  for (let i = 0; i <= 8; i++) {
-    for (const [x, y, w, h] of [[i * ancho / 8 - 4, 0, 8, alto], [0, i * alto / 8 - 4, ancho, 8]]) {
-      c.fillStyle = '#7b828c'
-      c.fillRect(x, y, w, h)
-      c.fillStyle = '#2f343b'
-      c.fillRect(x + (w === 8 ? 8 : 0), y + (h === 8 ? 8 : 0), w === 8 ? 3 : w, h === 8 ? 3 : h)
-    }
-  }
-  c.fillStyle = '#23272d'
-  for (let i = 0; i < 90; i++) { c.beginPath(); c.arc(azar(i) * ancho, azar(i + 500) * alto, 3 + azar(i + 900) * 5, 0, 7); c.fill() }
+  c.fillStyle = '#727a85'
+  for (let i = 0; i <= 4; i++) { c.fillRect(i * ancho / 4 - 2, 0, 4, alto); c.fillRect(0, i * alto / 4 - 2, ancho, 4) }
+  c.fillStyle = '#3c424a'
+  for (let i = 0; i < 90; i++) { c.beginPath(); c.arc(azar(i) * ancho, azar(i + 500) * alto, 2 + azar(i + 900) * 3, 0, 7); c.fill() }
 }, true)
 
 let m = null
@@ -94,14 +88,15 @@ function crearMateriales() {
     marcoOscuro: metal('#2b2f35', .6, .5),
     claro: metal('#e4e8ee', .85, .28),
     aluminio: metal('#aab0b8', .9, .34),
-    espejo: metal('#f2f4f8', 1, .09),
+    tapa: metal('#a3abb6', .35, .5),
+    espejo: metal('#f2f4f8', .75, .24),
     negro: metal('#14161a', .45, .48),
     grafito: metal('#30343a', .55, .5),
     blanco: metal('#dcdfe2', .1, .6),
     cobre: metal('#b8693c', .95, .34),
     oro: metal('#c9a154', .95, .3),
-    costillas: metal('#ffffff', .55, .48, { map: costillas() }),
-    pelicula: new THREE.MeshPhysicalMaterial({ map: pelicula(), metalness: .5, roughness: .24, clearcoat: 1, clearcoatRoughness: .08 }),
+    chapa: metal('#ffffff', .6, .42, { map: chapa() }),
+    pelicula: metal('#ffffff', .45, .4, { map: pelicula() }),
     antena: metal('#ffffff', .25, .42, { map: panal('#c3c8ce', '#9aa1aa') }),
     antenaCelular: metal('#ffffff', .1, .5, { map: panal('#eceef0', '#b9bec5') }),
     lente: new THREE.MeshPhysicalMaterial({ color: '#16283f', metalness: .3, roughness: .04, clearcoat: 1 }),
@@ -190,14 +185,14 @@ function placa(ancho, fondo, alto, corte) {
 }
 
 /** Ala: tramos unidos por bisagras. Crece hacia +y y las celdas miran a +z. */
-function ala({ ancho, largo, tramos, celda, tiras = 1, bisagra, raiz }) {
-  const t = taller(), alto = largo / tramos, w = ancho / tiras
-  for (let i = 0; i < tramos; i++) for (let k = 0; k < tiras; k++) {
+function ala({ ancho, largo, tramos, celda, bisagra, raiz }) {
+  const t = taller(), alto = largo / tramos
+  for (let i = 0; i < tramos; i++) {
     // apenas en zigzag, como quedan al desplegarse
-    const lugar = new THREE.Matrix4().makeRotationX((i % 2 ? 1 : -1) * .012).setPosition((k - (tiras - 1) / 2) * w, (i + .5) * alto, 0)
-    t.poner(new THREE.PlaneGeometry(w * .996, alto * .985), celda, [0, 0, .013], undefined, lugar)
-    t.poner(new THREE.PlaneGeometry(w * .996, alto * .985), m.dorso, [0, 0, -.013], [0, Math.PI, 0], lugar)
-    t.poner(caja(w * .998, alto * .99, .022), m.marcoOscuro, undefined, undefined, lugar)
+    const lugar = new THREE.Matrix4().makeRotationX((i % 2 ? 1 : -1) * .012).setPosition(0, (i + .5) * alto, 0)
+    t.poner(new THREE.PlaneGeometry(ancho * .996, alto * .985), celda, [0, 0, .013], undefined, lugar)
+    t.poner(new THREE.PlaneGeometry(ancho * .996, alto * .985), m.dorso, [0, 0, -.013], [0, Math.PI, 0], lugar)
+    t.poner(caja(ancho * .998, alto * .99, .022), m.marcoOscuro, undefined, undefined, lugar)
   }
   for (let i = 1; i < tramos; i++) t.poner(caja(ancho, .022, .036), bisagra, [0, i * alto, 0])
   for (const lado of [-1, 1]) {
@@ -216,11 +211,11 @@ function crearV1() {
   const borde = [[-.92, -.7], [1.08, -.7], [1.08, -.55], [1.32, -.55], [1.38, .48], [1.12, .55], [.92, .7], [.28, .7], [.2, .56], [-.2, .56], [-.28, .7], [-.95, .7], [-1.38, .53], [-1.24, -.36], [-1.12, -.44]]
   // la figura se dibuja en x, z y se acuesta: por eso z cambia de signo
   const forma = new THREE.Shape(borde.map(([x, z]) => new THREE.Vector2(x, -z)))
-  poner(new THREE.ExtrudeGeometry(forma, { depth: ALTO, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }).rotateX(-Math.PI / 2), m.costillas, [0, -ALTO / 2, 0])
+  poner(new THREE.ExtrudeGeometry(forma, { depth: ALTO, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }).rotateX(-Math.PI / 2), m.chapa, [0, -ALTO / 2, 0])
   const y = ALTO / 2 + .014
   // las tapas claras de arriba
   for (const [x, z, w, f] of [[-.82, .3, .56, .5], [-.62, -.27, .6, .46], [-.1, .1, .44, .62], [.92, -.05, .5, .72]]) {
-    poner(placa(w, f, .02, .07), m.antena, [x, y + .012, z])
+    poner(placa(w, f, .02, .07), m.tapa, [x, y + .012, z])
   }
   poner(caja(.34, .05, .34), m.grafito, [.42, y + .03, -.25])
   barra([.36, y + .03, .1], [.36, y + .03, .5], .022, m.negro)
@@ -262,12 +257,12 @@ function crearV1() {
   return { satelite, radio: 6.2, centro: 1.7, mirarAlSol: sol => { cuerpo.rotation.y = Math.atan2(sol.x, sol.z) } }
 }
 
-/** V2 Mini y V3: cuerpo chato y dos alas que giran, separadas del cuerpo por brazos en V. */
-function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres, motores, celular }) {
+/** V2 Mini y V3: cuerpo chato y dos alas que giran, separadas del cuerpo por brazos. En el V3, dos vigas cruzan el lomo. */
+function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres, celular, vigas }) {
   const t = taller(), { poner, barra } = t, y = ALTO / 2
   poner(caja(X - .06, ALTO, Z - .06), m.negro)
   // arriba: dos columnas de película espejada, con el lomo de equipos al medio
-  const lomo = X * .15, w = (X - lomo) / 2 - .1, filas = Math.round(Z), columnas = Math.round(w / .55)
+  const lomo = X * (vigas ? .09 : .15), w = (X - lomo) / 2 - .1, filas = vigas ? 3 : 4, columnas = vigas ? 1 : 2
   for (const lado of [-1, 1]) {
     const cx = lado * (lomo / 2 + w / 2 + .03)
     for (let i = 0; i < columnas; i++) for (let j = 0; j < filas; j++) {
@@ -278,7 +273,11 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
     poner(caja(X, ALTO * .9, .05), m.grafito, [0, 0, lado * (Z / 2 - .01)])
     for (const z of [-1, 1]) poner(tubo(.075, .085, .1, 24), m.aluminio, [lado * X * .36, y + .05, z * Z * .33]) // de acá se traban unos con otros en el cohete
   }
-  for (let i = 0; i < Z * 2; i++) { // el lomo: cajas, cruces y cables
+  if (vigas) {
+    poner(caja(lomo, .16, Z), m.grafito, [0, y + .05, 0])
+    for (const s of [-1, 1]) poner(caja(X, .12, lomo * .8), m.grafito, [0, y + .05, s * Z / 6])
+    poner(caja(X, ALTO + .14, .3), m.aluminio, [0, .04, -Z / 2 + .05])
+  } else for (let i = 0; i < Z * 2; i++) { // el lomo: cajas, cruces y cables
     const z = -Z / 2 + .3 + i * .5
     if (z > Z / 2 - .2) break
     poner(caja(lomo * (.35 + azar(i) * .3), .07 + azar(i + 9) * .09, .2 + azar(i + 4) * .16), i % 3 === 1 ? m.aluminio : m.grafito, [(azar(i + 2) - .5) * lomo * .3, y + .07, z])
@@ -292,15 +291,20 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
   }
   poner(caja(X * .7, .06, Z * .08), m.grafito, [0, -y - .03, -Z * .44])
 
-  // en las esquinas, los platos; en los lados cortos, láseres, rastreadores y motores
+  // los platos: en las esquinas el V2, a los costados el V3; en los lados cortos, láseres, rastreadores y motores
   const esquinas = [[-1, -1], [1, 1], [1, -1], [-1, 1]].slice(0, platos)
-  for (const [sx, sz] of esquinas) plato(t, [sx * (X / 2 - .16), -.02, sz * (Z / 2 + .06)], Math.atan2(sz * 1.1, sx), Z > 5 ? .42 : .33)
+  for (const [sx, sz] of esquinas) {
+    if (vigas) {
+      barra([sx * X / 2, 0, sz * Z * .36], [sx * (X / 2 + .7), 0, sz * Z * .36], .04, m.grafito)
+      plato(t, [sx * (X / 2 + .7), 0, sz * Z * .36], sx < 0 ? Math.PI : 0, .5)
+    } else plato(t, [sx * (X / 2 - .16), -.02, sz * (Z / 2 + .06)], Math.atan2(sz * 1.1, sx), .33)
+  }
   for (let i = 0; i < laseres; i++) {
     const sz = i % 2 ? 1 : -1, dx = (Math.floor(i / 2) - (Math.ceil(laseres / 2) - 1) / 2) * .62
     laser(t, [dx, .02, sz * (Z / 2 + .16)], sz * Math.PI / 2, 1.05)
   }
   for (const s of [-1, 1]) rastreador(t, [s * X * .2, y + .04, -Z / 2 - .05], -.7, -s * .5)
-  for (let i = 0; i < motores; i++) motor(t, [(i - (motores - 1) / 2) * .36 + X * .27, 0, Z / 2 + .1], Math.PI / 2)
+  for (const s of [-1, 1]) motor(t, [s * .18 + X * .27, 0, Z / 2 + .1], Math.PI / 2)
   for (const s of [-1, 1]) poner(tubo(.06, .06, X * .24), m.aluminio, [s * X * .2, -y * .3, Z / 2 + .07], [0, 0, Math.PI / 2])
 
   if (celular) { // la antena enorme que habla directo con los teléfonos
@@ -337,11 +341,12 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
   }
 }
 
+const V2 = { x: 2.7, z: 4.1, alto: .24, brazo: .95, ala: { ancho: 4.1, largo: 12.8, tramos: 15 }, platos: 3, laseres: 3 }
 const RECETAS = {
   v1: crearV1,
-  v2: () => crearV2({ x: 2.7, z: 4.1, alto: .24, brazo: .95, ala: { ancho: 4.1, largo: 12.8, tramos: 15 }, platos: 3, laseres: 3, motores: 2 }),
-  celular: () => crearV2({ x: 2.7, z: 4.1, alto: .24, brazo: .95, ala: { ancho: 4.1, largo: 12.8, tramos: 15 }, platos: 3, laseres: 3, motores: 2, celular: true }),
-  v3: () => crearV2({ x: 3.4, z: 7, alto: .3, brazo: 2.2, ala: { ancho: 6.4, largo: 26, tramos: 20, tiras: 2 }, platos: 4, laseres: 6, motores: 2 }),
+  v2: () => crearV2(V2),
+  celular: () => crearV2({ ...V2, celular: true }),
+  v3: () => crearV2({ x: 3.4, z: 7, alto: .3, brazo: 3.7, ala: { ancho: 3.5, largo: 24.6, tramos: 24 }, platos: 4, laseres: 6, vigas: true }),
 }
 const hechos = {} // cada modelo se arma una sola vez
 

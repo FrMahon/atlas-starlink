@@ -41,7 +41,7 @@ function mundoPlano(cantidad) {
 
 async function empezar() {
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const { campos, filas } = await traer('datos/flota.json')
+  const { generado, campos, filas } = await traer('datos/flota.json')
   const dato = (i, campo) => filas[i][campos.indexOf(campo)]
 
   const nombres = filas.map((_, i) => sinSigla(dato(i, 'nombre')))
@@ -387,11 +387,9 @@ async function empezar() {
     mostrarRitmo()
   })
 
-  traer('datos/resumen.json').then(({ generado }) => {
-    const aviso = avisoAtraso(generado, hoy())
-    $('#aviso').hidden = !aviso
-    $('#aviso').textContent = aviso ?? ''
-  }).catch(console.warn) // el aviso es secundario
+  const aviso = avisoAtraso(generado, hoy())
+  $('#aviso').hidden = !aviso
+  $('#aviso').textContent = aviso ?? ''
 
   // ---- dibujar
   let antes = performance.now(), mezcla = 0, ultimoTexto = 0, ultimosNumeros = 0

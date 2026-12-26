@@ -55,7 +55,12 @@ def bajar_lanzamientos(crudo: Path, hay_guardados: bool) -> list[Path]:
     archivos, offset = [], 0
     while True:
         archivo = descargar(URL_LANZAMIENTOS.format(offset=offset), crudo / f"lanzamientos_{offset}.json")
+        try:
+            siguiente = json.loads(archivo.read_bytes())["next"]
+        except (ValueError, KeyError, TypeError) as error:
+            archivo.unlink()
+            raise FuenteError(f"Launch Library no mandó datos: {error!r}") from error
         archivos.append(archivo)
-        if hay_guardados or not json.loads(archivo.read_bytes())["next"]:
+        if hay_guardados or not siguiente:
             return archivos
         offset += 100

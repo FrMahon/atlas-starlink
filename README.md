@@ -63,7 +63,7 @@ Hace falta Python 3.12 y Node 20 o más nuevo.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev]" -c versiones.txt
 npm ci
 dagster job execute -m pipeline.definitions -j diario
 npm run build
@@ -81,10 +81,13 @@ vuelve a procesar un día ya bajado sin pedirlo de nuevo.
 - El historial empieza el día de la primera corrida. Hasta juntar algunos días, casi todos figuran sin historia.
 - No predice cuándo ni dónde cae cada satélite.
 - SpaceX no publica planos. Los modelos se armaron mirando el
-  [V1.5 expuesto en el California Science Center](https://commons.wikimedia.org/wiki/File:Starlink_v1.5_satellite_California_Science_Center.jpg)
-  y las [imágenes de SpaceX que reproduce eoPortal](https://www.eoportal.org/satellite-missions/starlink), sin copiar
-  ninguna. El lugar de las piezas chicas y la forma del V3 son aproximados. En la escena el satélite está muy
-  agrandado.
+  [V1.5 expuesto en el California Science Center](https://commons.wikimedia.org/wiki/File:Starlink_v1.5_satellite_California_Science_Center.jpg),
+  las [imágenes de SpaceX que reproduce eoPortal](https://www.eoportal.org/satellite-missions/starlink) y, para el V3,
+  la [imagen oficial](https://starlink.com/ls/updates/starlink-version-3-satellites) y una
+  [foto en órbita con escala](https://digg.com/science/6rjo1u4h) de HEO. No se copió ninguna. El lugar de las piezas chicas es
+  aproximado, y en la escena el satélite está muy agrandado.
+- La altura de los últimos 90 días se publica día por día; la más vieja, una vez por semana. El historial completo queda
+  en la rama `datos`.
 
 ## Fuentes y licencias
 

@@ -43,9 +43,9 @@ def test_corrida_completa(corrida):
     assert hechos == {"crudo_orbitas", "crudo_catalogo", "crudo_lanzamientos", "tablas", "foto_diaria",
                       "satelites", "nubes_de_ayer", "archivos_pagina"}
     assert (carpeta / "datos" / "fotos" / "2026-12-26.parquet").exists()
-    resumen = json.loads((carpeta / "salida" / "resumen.json").read_text(encoding="utf-8"))
-    assert resumen["generado"] == "2026-12-26" and len(resumen["controles"]) == 6
-    assert resumen["nubes"] is None  # sin nubes se publica igual
+    assert json.loads((carpeta / "salida" / "flota.json").read_text(encoding="utf-8"))["generado"] == "2026-12-26"
+    assert len(resultado.get_asset_check_evaluations()) == 6
+    assert not (carpeta / "salida" / "nubes.webp").exists()  # sin nubes se publica igual
 
 
 def test_publica_las_nubes_de_ayer(corrida, monkeypatch):
@@ -61,7 +61,6 @@ def test_publica_las_nubes_de_ayer(corrida, monkeypatch):
     resultado, _ = correr("2026-12-26")
     assert resultado.success and pedidos == ["2026-12-25"]
     assert (carpeta / "salida" / "nubes.webp").exists()
-    assert json.loads((carpeta / "salida" / "resumen.json").read_text(encoding="utf-8"))["nubes"] == "2026-12-25"
 
 
 def test_control_grave_frena(corrida, muestras):

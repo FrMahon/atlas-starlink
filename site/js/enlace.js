@@ -3,7 +3,7 @@ const LARGO = 30
 
 /** Una sola línea, corta y sin caracteres invisibles que den vuelta el texto. */
 export function limpiarNombre(texto) {
-  const limpio = String(texto).replace(/\s+/g, ' ').replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+  const limpio = String(texto).replace(/\s+/g, ' ').replace(/(?!\u200d)[\p{Cc}\p{Cf}]/gu, '').trim() // \u200d une los emojis compuestos
   return [...limpio].slice(0, LARGO).join('').trim()
 }
 
