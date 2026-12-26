@@ -1,0 +1,58 @@
+"""Descarga las tres fuentes y las guarda tal como llegan."""
+
+import json
+import shutil
+import urllib.request
+from pathlib import Path
+
+URL_CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json"
+URL_GCAT = "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv"
+URL_LANZAMIENTOS = (
+    "https://ll.thespacedevs.com/2.3.0/launches/previous/"
+    "?lsp__name=SpaceX&limit=100&offset={offset}&mode=detailed"
+)
+AGENTE = "Mozilla/5.0 (compatible; daily-fetch)"
+
+
+class FuenteError(Exception):
+    """Una fuente no respondió bien. No se reintenta: CelesTrak bloquea a quien insiste."""
+
+
+def descargar(url: str, destino: Path) -> Path:
+    if destino.exists():
+        return destino
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    parcial = destino.with_name(destino.name + ".parcial")
+    pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE})
+    try:
+        with urllib.request.urlopen(pedido, timeout=120) as respuesta, parcial.open("wb") as archivo:
+            if respuesta.status != 200:
+                raise FuenteError(f"{url} respondió {respuesta.status}")
+            shutil.copyfileobj(respuesta, archivo)
+            if respuesta.length:
+                raise FuenteError(f"{url} se cortó: faltaron {respuesta.length} bytes")
+        parcial.replace(destino)
+    except OSError as error:
+        raise FuenteError(f"{url}: {error}") from error
+    finally:
+        parcial.unlink(missing_ok=True)
+    return destino
+
+
+def bajar_celestrak(crudo: Path) -> Path:
+    return descargar(URL_CELESTRAK, crudo / "starlink.json")
+
+
+def bajar_gcat(crudo: Path) -> Path:
+    return descargar(URL_GCAT, crudo / "satcat.tsv")
+
+
+def bajar_lanzamientos(crudo: Path, hay_guardados: bool) -> list[Path]:
+    """Con historial guardado alcanza la primera página: trae los 100 más recientes."""
+    archivos, offset = [], 0
+    while True:
+        archivo = descargar(URL_LANZAMIENTOS.format(offset=offset), crudo / f"lanzamientos_{offset}.json")
+        archivos.append(archivo)
+        if hay_guardados or not json.loads(archivo.read_bytes())["next"]:
+            return archivos
+        offset += 100
