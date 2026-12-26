@@ -108,3 +108,51 @@ def guardar_foto(con, dia: date, carpeta: Path) -> Path:
         """,
         carpeta / f"{dia}.parquet",
     )
+
+
+def calcular_estados(con, carpeta_fotos: Path, hoy: date) -> None:
+    """Una fila por satélite visto alguna vez, con cómo está hoy."""
+    con.execute(
+        """
+        create or replace table fotos as
+        select * exclude filename, regexp_extract(filename, '(\\d{4}-\\d{2}-\\d{2})\\.parquet$', 1)::date as dia
+        from read_parquet(?, filename = true)
+        """,
+        [(carpeta_fotos / "*.parquet").as_posix()],
+    )
+    con.execute(
+        """
+        create or replace table satelites as
+        with hoy as (from fotos where dia = $hoy),
+        ultima as (from fotos qualify row_number() over (partition by norad order by dia desc) = 1),
+        -- la foto más parecida a "hace una semana"
+        antes as (
+            select norad, altura_km from fotos
+            where dia between $hoy::date - 9 and $hoy::date - 5
+            qualify row_number() over (partition by norad order by abs(dia - ($hoy::date - 7)), dia) = 1
+        )
+        select
+            norad,
+            coalesce(ultima.nombre, catalogo.nombre) as nombre,
+            coalesce(ultima.lanzamiento, catalogo.lanzamiento) as lanzamiento,
+            coalesce(catalogo.nacimiento, lanzamientos.fecha::date) as nacimiento,
+            catalogo.caida,
+            hoy.altura_km,
+            case
+                when catalogo.estado_gcat = 'R' then 'reentrado'
+                when hoy.norad is null or hoy.epoca < $hoy::date - 7 then 'sin_datos'
+                when hoy.altura_km - antes.altura_km <= -5 then 'bajando'
+                when hoy.altura_km - antes.altura_km >= 5 then 'subiendo'
+                when antes.norad is not null then 'estable'
+                -- ningún satélite en servicio vuela tan bajo; los recién lanzados sí, mientras suben
+                when hoy.altura_km < 300 and nacimiento < $hoy::date - 180 then 'bajando'
+                else 'sin_historia'
+            end as estado
+        from catalogo
+        full join ultima using (norad)
+        left join hoy using (norad)
+        left join antes using (norad)
+        left join lanzamientos on lanzamientos.lanzamiento = coalesce(ultima.lanzamiento, catalogo.lanzamiento)
+        """,
+        {"hoy": hoy},
+    )
