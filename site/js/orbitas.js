@@ -13,14 +13,16 @@ export function lugar(lat, lon) {
   return aEscena({ x: Math.cos(a) * Math.cos(o), y: Math.cos(a) * Math.sin(o), z: Math.sin(a) })
 }
 
+/** null si no trae fecha: con una sola fila así, la librería frenaría a toda la flota. */
 export function aSatrec(fila, campos) {
   const datos = Object.fromEntries(campos.map((campo, i) => [campo, fila[i]]))
+  if (!datos.EPOCH) return null
   // el cálculo de la posición no usa estas dos, pero la librería las pide
   return json2satrec({ ...datos, NORAD_CAT_ID: datos.norad, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0 })
 }
 
 function posicion(satrec, fecha) {
-  const p = propagate(satrec, fecha)?.position
+  const p = satrec && propagate(satrec, fecha)?.position
   return p && Number.isFinite(p.x + p.y + p.z) ? p : null
 }
 

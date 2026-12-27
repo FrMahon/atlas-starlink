@@ -120,3 +120,10 @@ test('la próxima pasada es de noche, con el satélite alto y al sol', () => {
 test('donde nunca anochece no hay pasada para ver', () => {
   assert.equal(proximaPasada(satrecs[0], new Date('2026-12-26T00:00:00Z'), -75, 0, 2), null)
 })
+
+test('una fila sin fecha no frena a las demás', () => {
+  const rota = aSatrec(fila(muestra[0]).map((v, i) => campos[i] === 'EPOCH' ? null : v), campos)
+  const { de } = cuadro([rota, satrecs[1]])
+  assert.deepEqual(de(0), [0, 0, 0])
+  assert.ok(Math.hypot(...de(1)) > 1)
+})
