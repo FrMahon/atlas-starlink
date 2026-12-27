@@ -3,7 +3,8 @@
 :root {
   --claro: #eef3fc;
   --suave: #a3b1cd;
-  --rosa: #ff5c7c;
+  --acento: #00e5ff;
+  --azul: #0066ff;
   --x: max(1.5rem, env(safe-area-inset-left));
   --y: max(1.5rem, env(safe-area-inset-bottom));
   color-scheme: dark;
@@ -26,8 +27,8 @@ h1 { font-size: 1rem; font-weight: 640; font-stretch: 112% }
 form { margin-block: .35rem; pointer-events: auto }
 label { display: block; color: var(--suave); font-size: .92rem }
 form span { display: flex; gap: 1rem; align-items: center }
-input { flex: 1; min-width: 0; font: inherit; color: var(--claro); background: #03050f80; border: 0; border-bottom: 1px solid var(--suave); border-radius: 0; padding: .45rem .2rem }
-input:focus-visible { outline: 0; border-color: var(--rosa); box-shadow: 0 1px 0 var(--rosa) }
+input { flex: 1; min-width: 0; font: inherit; color: var(--claro); background: #03050f80; border: 0; border-bottom: 1px solid var(--azul); border-radius: 0; padding: .45rem .2rem }
+input:focus-visible { outline: 0; border-color: var(--acento); box-shadow: 0 1px 0 var(--acento) }
 
 #elegido { left: var(--x); bottom: var(--y); width: min(27rem, calc(100vw - 3rem)); pointer-events: none }
 h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere }
@@ -36,7 +37,20 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 600; font-stretch: 116%
 #respuesta { color: var(--suave); margin-top: .35rem }
 #elegido.con-parte > :not(#nombre, #parte) { display: none } /* mientras se mira una parte, solo eso */
 h3 { margin-top: .5rem; font-size: 1.15rem; font-weight: 600 }
-#parte-texto { min-height: 4.4em; text-wrap: pretty }
+#parte-texto { text-wrap: pretty }
+#parte-datos { max-height: min(21rem, 38dvh); margin-top: .6rem; padding-right: .8rem; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; scrollbar-width: thin; scrollbar-color: var(--azul) transparent }
+#parte-datos ul { list-style: none; padding: 0 }
+#parte-datos li { margin-top: .4rem; line-height: 1.4; text-wrap: pretty }
+#parte-datos .fuente { color: var(--suave); font-size: .84rem }
+#parte-datos li .fuente { display: block }
+#parte-datos p.fuente { margin-top: .9rem }
+#parte-datos a { color: inherit }
+#parte-datos #parte-piezas li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 }
+#parte-datos #parte-piezas button { margin: 0; padding: .3rem 0; text-align: left }
+#parte-piezas [aria-pressed=true] { color: var(--acento) }
+#parte-piezas .fuente { text-align: right }
+h4 { margin-top: .9rem; font-size: 1rem; font-weight: 600 }
+h4:first-child { margin-top: 0 }
 #parte button { margin-right: 1.4rem }
 .acciones { display: flex; flex-wrap: wrap; column-gap: 1.4rem; margin-top: .2rem }
 .independiente { color: var(--suave); font-size: .84rem }
@@ -44,7 +58,7 @@ h3 { margin-top: .5rem; font-size: 1.15rem; font-weight: 600 }
 #alturas { width: 15rem; margin-top: .5rem; pointer-events: auto }
 #alturas svg { background: none; overflow: visible }
 #alturas path { fill: none; stroke: var(--claro); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round }
-#alturas circle { fill: var(--rosa) }
+#alturas circle { fill: var(--acento) }
 
 footer { position: fixed; left: var(--x); bottom: var(--y); max-width: 25rem; color: var(--suave); font-size: .84rem; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; pointer-events: none }
 footer a { color: inherit; pointer-events: auto }
@@ -53,9 +67,9 @@ footer a { color: inherit; pointer-events: auto }
 
 #tiempo { right: max(1.5rem, env(safe-area-inset-right)); bottom: var(--y); text-align: right; color: var(--suave) }
 #ritmo { display: block; font-variant-numeric: tabular-nums }
-button { font: inherit; color: var(--claro); background: none; border: 0; padding: .55rem 0; cursor: pointer; pointer-events: auto; text-shadow: inherit; text-decoration: underline; text-decoration-color: #a3b1cd80; text-underline-offset: .3em }
-button:hover { text-decoration-color: var(--rosa) }
-:focus-visible { outline: 2px solid var(--claro); outline-offset: 4px }
+button { font: inherit; color: var(--claro); background: none; border: 0; padding: .55rem 0; cursor: pointer; pointer-events: auto; text-shadow: inherit; text-decoration: underline; text-decoration-color: var(--azul); text-underline-offset: .3em }
+button:hover { text-decoration-color: var(--acento) }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px }
 #nombre:focus-visible, #mundo:focus-visible { outline: 0 } /* reciben el foco solas; no son controles */
 
 /* sombras detrás de los textos: que se lean aunque abajo haya nubes blancas */
@@ -63,11 +77,13 @@ header::before, #elegido::before, #tiempo::before, footer::before { content: '';
 header::before { background: radial-gradient(36rem 20rem at 0 0, #03050fe0 20%, transparent) }
 #tiempo::before { background: radial-gradient(28rem 14rem at 100% 100%, #03050fe0 20%, transparent) }
 footer::before { background: radial-gradient(38rem 15rem at 0 100%, #03050fe0 20%, transparent) }
-#elegido::before { background: radial-gradient(46rem 34rem at 0 100%, #03050fe6 25%, transparent), linear-gradient(to left, #03050fd9 14rem, transparent 34rem) }
+#elegido::before { background: radial-gradient(46rem 38rem at 0 100%, #03050fe6 38%, transparent), linear-gradient(to left, #03050fd9 14rem, transparent 34rem) }
 
 #etiqueta { position: fixed; left: 0; top: 0; padding-left: 1.2rem; font-size: .92rem; font-weight: 560; pointer-events: none; text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; white-space: nowrap }
 #etiqueta::before { content: ''; position: absolute; left: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border: 1.5px solid var(--claro); border-radius: 50% }
 #etiqueta.de-parte::before { display: none }
+
+#metricas { position: fixed; left: 50%; top: 1.4rem; translate: -50%; font: inherit; font-size: .84rem; font-variant-numeric: tabular-nums; color: var(--suave); text-shadow: 0 0 8px #03050f, 0 0 3px #03050f; pointer-events: none }
 
 #numeros { position: fixed; right: max(1.5rem, env(safe-area-inset-right)); top: max(1.4rem, env(safe-area-inset-top)); width: 21rem; text-shadow: 0 0 12px #03050f, 0 0 3px #03050f }
 #numeros summary { display: none }
@@ -79,21 +95,22 @@ dd { margin: 0; font-weight: 560; font-variant-numeric: tabular-nums; text-align
 figure { margin-top: .9rem }
 svg { background: #070c18; display: block; width: 100%; overflow: hidden }
 svg image { opacity: .5 }
-.grilla { stroke: #a3b1cd; stroke-width: .5; opacity: .3; fill: none }
-#recorrido { stroke: var(--rosa); stroke-width: 1.8; fill: none; stroke-linejoin: round }
-#aca { fill: var(--rosa); stroke: #fff; stroke-width: 1.2 }
+.grilla { stroke: var(--azul); stroke-width: .5; opacity: .45; fill: none }
+#recorrido { stroke: var(--acento); stroke-width: 1.8; fill: none; stroke-linejoin: round }
+#aca { fill: var(--acento); stroke: #fff; stroke-width: 1.2 }
 figcaption, #numeros > p { margin-top: .5rem; color: var(--suave); font-size: .84rem; line-height: 1.4; text-wrap: pretty }
 
 @media (max-width: 60rem), (max-height: 44rem) {
   #numeros { width: min(21rem, calc(100vw - 3rem)); max-height: calc(100dvh - 3rem); overflow-y: auto; overscroll-behavior: contain; z-index: 2 }
   #numeros[open] { background: #03050fd9; outline: 1rem solid #03050fd9 }
-  #numeros summary { display: block; text-align: right; cursor: pointer; padding-bottom: .5rem; list-style: none; text-decoration: underline; text-decoration-color: #a3b1cd80; text-underline-offset: .3em }
+  #numeros summary { display: block; text-align: right; cursor: pointer; padding-bottom: .5rem; list-style: none; text-decoration: underline; text-decoration-color: var(--azul); text-underline-offset: .3em }
   #numeros summary::-webkit-details-marker { display: none }
 }
 @media (max-width: 40rem) {
   #numeros[open] { inset: 0; width: auto; max-height: none; padding: max(1.4rem, env(safe-area-inset-top)) 1.5rem var(--y); background: #03050ff2; outline: 0 }
   #elegido::before { background: linear-gradient(to top, #03050fe6 14rem, transparent 28rem) }
   footer { bottom: calc(var(--y) + 4.6rem) }
+  #parte-datos { max-height: 20dvh } /* que la pieza se vea arriba */
   #tiempo::before { background: none } /* taparía los botones, que quedan justo arriba */
   footer::before { background: linear-gradient(to top, #03050fe6 14rem, transparent 22rem) }
   #elegido { bottom: calc(var(--y) + 4.6rem) }

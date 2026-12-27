@@ -1,11 +1,11 @@
 import { CIUDADES } from './ciudades.js'
 import { armar, leer, limpiarNombre } from './enlace.js'
 import { avisoAtraso, buscar, DIAS_CIELO, fraseCielo, frases, sinSigla, trazo } from './ficha.js'
-import { crearMundo } from './mundo.js'
+import { ACENTO, CAYENDO, crearMundo } from './mundo.js'
 import { coordenadas, curiosidades, enVivo, orbita, tramos } from './numeros.js'
 import { direccionSol } from './orbitas.js'
 import { crearReloj } from './reloj.js'
-import { explicar, ORDEN } from './partes.js'
+import { ESTADOS, explicar, nombrePieza, ORDEN } from './partes.js'
 import { cualModelo, nombreModelo } from './satelite.js'
 
 const $ = selector => document.querySelector(selector)
@@ -15,10 +15,10 @@ const hora = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digi
 const decimales = n => new Intl.NumberFormat('es-AR', { minimumFractionDigits: n, maximumFractionDigits: n })
 const uno = decimales(1), dos = decimales(2)
 const RAPIDO = 60, MINUTOS_CAMINO = 8
-const HERMANOS = '#ffe2a8', CAYENDO = '#ff8a3d'
 const hoy = () => new Date().toISOString().slice(0, 10)
 const traer = async ruta => {
-  const respuesta = await fetch(ruta)
+  // si se corta la red se insiste una vez, y ahí vale la copia del navegador aunque esté vencida
+  const respuesta = await fetch(ruta).catch(() => fetch(ruta, { cache: 'force-cache' }))
   if (!respuesta.ok) throw new Error(`${ruta}: ${respuesta.status}`)
   return respuesta.json()
 }
@@ -36,7 +36,7 @@ function mundoPlano(cantidad) {
   const nada = () => {}
   return {
     cuadros: a => { posiciones = a.posiciones }, posicion: i => [...posiciones.subarray(i * 3, i * 3 + 3)], enPantalla: () => [0, 0],
-    dibujar: nada, seguir: nada, soltar: nada, trazarCamino: nada, volarA: nada, hilo: nada, soltarHilo: nada, resaltar: nada, marcarParte: nada,
+    dibujar: nada, seguir: nada, soltar: nada, trazarCamino: nada, volarA: nada, hilo: nada, soltarHilo: nada, resaltar: nada, marcarParte: nada, separar: nada,
   }
 }
 
@@ -45,23 +45,29 @@ async function empezar() {
   const { generado, campos, filas } = await traer('datos/flota.json')
   const dato = (i, campo) => filas[i][campos.indexOf(campo)]
 
+  const modeloDe = i => cualModelo(dato(i, 'tipo'), dato(i, 'masa_kg'), dato(i, 'nombre'))
   const nombres = filas.map((_, i) => sinSigla(dato(i, 'nombre')))
   const indices = condicion => filas.map((_, i) => i).filter(condicion)
 
-  let mundo, con3D = true
+  let mundo, con3D = true, par = null
   try {
-    mundo = crearMundo($('#mundo'), filas.length, { chico: matchMedia('(max-width: 60rem)').matches, quieto })
+    mundo = crearMundo($('#mundo'), filas.map((_, i) => ({ modelo: modeloDe(i), estado: dato(i, 'estado') })), { chico: matchMedia('(max-width: 60rem)').matches, quieto })
   } catch (error) {
     console.warn(error)
+    aplanar()
+  }
+  function aplanar() {
     mundo = mundoPlano(filas.length)
     con3D = false
     document.body.classList.add('sin-mundo')
+    $('#metricas').hidden = true
   }
   let listo = () => { mostrarEntrada(); abrirEnlace() } // recién cuando hay posiciones se puede viajar a un satélite
   const trabajador = new Worker('build/trabajador.js', { type: 'module' })
   const reloj = crearReloj({
     pedirCuadro: (t, pedido) => trabajador.postMessage({ tipo: 'cuadro', t, pedido }),
     alCambiar: (a, b) => {
+      par = [a, b]
       mundo.cuadros(a, b)
       listo?.()
       listo = null
@@ -82,7 +88,7 @@ async function empezar() {
     pedidoCamino = reloj.t
     trabajador.postMessage({ tipo: 'camino', indice: elegido, t: reloj.t })
   }
-  const modelo = () => cualModelo(dato(elegido, 'tipo'), dato(elegido, 'masa_kg'), dato(elegido, 'nombre'))
+  const modelo = () => modeloDe(elegido)
   const nombreDe = quien => quien.apodo || suyo()?.nombre || ''
   const elegir = (i, apodo = '') => {
     if (i === elegido) return
@@ -143,7 +149,7 @@ async function empezar() {
     const presentacion = () => nombreDe(nuevo) ? `${nombreDe(nuevo)} es ${nuevo.original}. ` : ''
     cercania = ''
     try {
-      const [vidas, todos] = await Promise.all([traer(`datos/vidas/${nuevo.lanzamiento}.json`), lanzamientos()])
+      const [vidas, todos] = await Promise.all([traer(`datos/vidas/${nuevo.lanzamiento}.json`), lanzamientos().catch(() => ({}))]) // sin los cohetes, igual hay historia
       const vida = vidas[nuevo.norad]
       if (quien !== nuevo) return // ya eligió otro
       if (!vida) throw new Error(`sin datos de ${nuevo.norad}`)
@@ -216,7 +222,7 @@ async function empezar() {
     'Estos están bajando y van a quemarse en la atmósfera. Tocá uno para conocerlo.', 'Ver todos', () => mostrarEntrada()))
   $('#hermanos').addEventListener('click', () => {
     const { norad, lanzamiento, original } = quien, propio = nombreDe(quien), nombre = propio || original, cuales = familia()
-    mostrarGrupo(cuales, HERMANOS, cuales.length === 1 ? `Este subió en el mismo cohete que ${nombre}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${nombre}.`,
+    mostrarGrupo(cuales, ACENTO, cuales.length === 1 ? `Este subió en el mismo cohete que ${nombre}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${nombre}.`,
       `Volver a ${nombre}`, () => ir({ norad, lanzamiento, nombre: propio }))
   })
 
@@ -330,18 +336,53 @@ async function empezar() {
     }
   })
   mundo.alTocar = i => elegir(i)
+  // la placa de video se fue y no volvió: se sigue con la ficha y los números
+  mundo.alPerder = () => {
+    if (parte) mostrarParte(null)
+    pasarPorArriba(-1)
+    mundo.destruir()
+    aplanar()
+    if (par) mundo.cuadros(...par)
+    if (!quien) mostrarEntrada()
+  }
 
   // ---- las partes: se tocan en el modelo o se recorren con el botón
-  let parte = null
-  function mostrarParte(cual) {
+  let parte = null, separadas = false
+  const crear = (etiqueta, propiedades, ...hijos) => { const e = Object.assign(document.createElement(etiqueta), propiedades); e.append(...hijos); return e }
+  function separar(si) {
+    separadas = si
+    mundo.separar(si)
+    $('#separar').textContent = si ? 'Juntar las piezas' : 'Separar las piezas'
+  }
+  function mostrarParte(cual, pieza) {
+    const otra = cual !== parte
     parte = cual
-    mundo.marcarParte(cual)
+    mundo.marcarParte(cual, pieza)
     $('#parte').hidden = !cual
     $('#elegido').classList.toggle('con-parte', !!cual)
-    if (!cual) return
-    const { nombre, texto } = explicar(cual, modelo())
-    $('#parte-nombre').textContent = nombre
-    $('#parte-texto').textContent = texto
+    if (!cual) return separar(false)
+    if (!separadas && mundo.estaAdentro(cual, pieza)) separar(true)
+    if (otra) {
+      const { nombre, texto, sabido, callado } = explicar(cual, modelo())
+      $('#parte-nombre').textContent = nombre
+      $('#parte-texto').textContent = texto
+      $('#parte-sabido').replaceChildren(...sabido.map(({ dato, fuente, url, estado }) => crear('li', {}, `${dato} `,
+        crear('span', { className: 'fuente' }, `${ESTADOS[estado]}: `, crear('a', { href: url, target: '_blank', rel: 'noopener', textContent: fuente })))))
+      $('#parte-sabido').hidden = $('#titulo-sabido').hidden = !sabido.length
+      $('#parte-callado').replaceChildren(...callado.map(textContent => crear('li', { textContent })))
+      $('#parte-piezas').replaceChildren(...[...mundo.piezas(cual)].map(([clave, estado]) => {
+        const boton = crear('button', { type: 'button', textContent: nombrePieza(cual, clave) })
+        boton.dataset.pieza = clave
+        boton.addEventListener('click', () => mostrarParte(cual, boton.getAttribute('aria-pressed') === 'true' ? undefined : clave)) // otra vez: vuelve la parte entera
+        return crear('li', {}, boton, crear('span', { className: 'fuente', textContent: ESTADOS[estado] }))
+      }))
+      $('#parte-datos').scrollTop = 0
+    }
+    for (const boton of $('#parte-piezas').querySelectorAll('button')) {
+      const es = boton.dataset.pieza === pieza
+      boton.setAttribute('aria-pressed', es)
+      if (es) boton.scrollIntoView({ block: 'nearest' })
+    }
   }
   const recorrerPartes = () => {
     const tiene = mundo.partes(), lista = ORDEN.filter(p => tiene.has(p))
@@ -354,6 +395,14 @@ async function empezar() {
   $('#partes').addEventListener('click', recorrerPartes)
   $('#otra-parte').addEventListener('click', recorrerPartes)
   $('#cerrar-parte').addEventListener('click', cerrarParte)
+  $('#separar').addEventListener('click', () => {
+    separar(!separadas)
+    if (separadas) return
+    // al cerrarse, lo de adentro deja de verse
+    const adentro = mundo.estaAdentro(parte)
+    if (adentro) mundo.mirarParte('cuerpo')
+    mostrarParte(adentro ? 'cuerpo' : parte)
+  })
 
   // ---- los números: la forma de la órbita queda fija; lo demás corre en vivo
   const apretada = matchMedia('(max-width: 60rem), (max-height: 44rem)')
@@ -409,7 +458,7 @@ async function empezar() {
   mundo.alPasarParte = (cual, x, y) => {
     if (cual) {
       pasarPorArriba(-1)
-      $('#etiqueta').textContent = explicar(cual, modelo()).nombre
+      $('#etiqueta').textContent = `${explicar(cual.parte, modelo()).nombre}: ${nombrePieza(cual.parte, cual.pieza).toLowerCase()}`
       $('#etiqueta').style.transform = `translate(${x}px, ${y}px) translateY(-50%)`
     }
     if (cual || sobreParte) {
@@ -450,6 +499,21 @@ async function empezar() {
   $('#aviso').hidden = !aviso
   $('#aviso').textContent = aviso ?? ''
 
+  // ---- con ?metricas en la dirección, cuánto cuesta dibujar
+  const metricas = new URLSearchParams(location.search).has('metricas')
+  let desde = 0, cuadros = 0, trabajo = 0
+  function medir(ahora, ms) {
+    cuadros++
+    trabajo += ms
+    if (ahora - desde < 500) return
+    const { dibujos, triangulos, visibles, siluetas, densidad } = mundo.medidas()
+    $('#metricas').hidden = false
+    $('#metricas').textContent = [`${numero.format(cuadros * 1000 / (ahora - desde))} cuadros por segundo`, `${uno.format(trabajo / cuadros)} ms de procesador por cuadro`,
+      `${dibujos} dibujos, ${numero.format(triangulos)} triángulos`, `${numero.format(visibles)} satélites a la vista, ${siluetas} cerca`, `densidad ${dos.format(densidad)}`].join('\n')
+    desde = ahora
+    cuadros = trabajo = 0
+  }
+
   // ---- dibujar
   let antes = performance.now(), mezcla = 0, ultimoTexto = 0, ultimosNumeros = 0
   requestAnimationFrame(function cuadro(ahora) {
@@ -458,7 +522,9 @@ async function empezar() {
     const nueva = reloj.avanzar(Math.min(ahora - antes, 250))
     antes = ahora
     if (nueva !== null) mezcla = nueva
+    const empieza = performance.now()
     mundo.dibujar(mezcla, direccionSol(new Date(reloj.t)), camino ? (reloj.t - camino.t) / 60000 : 0)
+    if (metricas && con3D) medir(ahora, performance.now() - empieza)
     if (elegido !== null && Math.abs(reloj.t - pedidoCamino) > MINUTOS_CAMINO * 60000) pedirCamino()
     if (apuntado >= 0) {
       const [x, y] = mundo.enPantalla(apuntado)

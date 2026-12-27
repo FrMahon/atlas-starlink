@@ -1,5 +1,6 @@
 // La Tierra: una esfera para verla de lejos y mosaicos nítidos que se cargan solo de cerca.
 import * as THREE from 'three'
+import { TOPE } from './materiales.js'
 
 const COLUMNAS = 16, FILAS = 8
 const LADO = 1350, BORDE = 4 // como los deja herramientas/texturas.py
@@ -57,7 +58,7 @@ const FRAGMENTO = /* glsl */ `
     float foco = texture2D(noche, recorte.xy + vLocal * recorte.zw).r, halo = texture2D(resplandor, vMapa).r;
     vec3 brasa = mix(mix(vec3(1., .36, .08), vec3(1., .6, .24), smoothstep(.05, .6, foco)), vec3(1., .86, .64), smoothstep(.75, 1., foco));
     float fuerza = pow(foco, 1.35 + 1.5 * detalle) * 1.1; // de lejos las ciudades son puntos: sin esto no se verían
-    vec3 deNoche = vec3(.0012, .0025, .008) + dot(d, vec3(.3, .5, .2)) * vec3(.014, .024, .052) + nube * vec3(.0045, .0075, .017)
+    vec3 deNoche = vec3(.003, .0065, .019) + dot(d, vec3(.3, .5, .2)) * vec3(.024, .045, .1) + nube * vec3(.009, .016, .036)
       + brasa * fuerza * (1. - .94 * nube) + vec3(1., .5, .19) * halo * halo * (.16 + .38 * nube);
     vec3 color = mix(deNoche, suelo, smoothstep(-.12, .16, alto));
 
@@ -65,7 +66,7 @@ const FRAGMENTO = /* glsl */ `
     float canto = pow(1. - max(dot(n, mira), 0.), 4.);
     vec3 aire = mix(vec3(.95, .4, .2), vec3(.28, .55, 1.), smoothstep(-.06, .16, alto));
     color += aire * canto * smoothstep(-.18, .25, alto) * .7;
-    gl_FragColor = vec4(color, aparece);
+    gl_FragColor = vec4(min(color, ${TOPE.toFixed(1)}), aparece); // ni el sol en el mar resplandece
     #include <colorspace_fragment>
   }`
 
@@ -87,23 +88,18 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
   const crear = (gris, imagen) => {
     const textura = Object.assign(new THREE.Texture(imagen), gris ? { format: THREE.RedFormat } : { colorSpace: THREE.SRGBColorSpace })
     textura.anisotropy = anisotropia
-    textura.needsUpdate = !!imagen
-    return textura
-  }
-  const entera = (archivo, gris) => {
-    const textura = crear(gris)
-    cargador.load(archivo, imagen => { textura.image = imagen; textura.needsUpdate = true }, undefined, console.warn)
+    textura.needsUpdate = true
     return textura
   }
   const medida = chico ? 'chica' : 'grande'
-  const comunes = { sol, nubes: { value: null }, hayNubes: { value: 0 }, detalle: { value: 0 }, resplandor: { value: entera('img/resplandor.webp', true) } }
+  const comunes = { sol, nubes: { value: null }, hayNubes: { value: 0 }, detalle: { value: 0 }, resplandor: { value: null } }, dia = { value: null }, noche = { value: null }
 
   grupo.add(new THREE.Mesh(
     new THREE.SphereGeometry(.9992, 160, 80),
     new THREE.ShaderMaterial({
       vertexShader: VERTICE, fragmentShader: FRAGMENTO,
       uniforms: {
-        ...comunes, dia: { value: entera(`img/dia-${medida}.webp`) }, noche: { value: entera(`img/noche-${medida}.webp`, true) }, aparece: { value: 1 },
+        ...comunes, dia, noche, aparece: { value: 1 },
         zona: { value: new THREE.Vector4(0, 0, 1, 1) },
         recorte: { value: new THREE.Vector4(0, 0, 1, 1) },
       },
@@ -117,16 +113,24 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
     }),
   ))
 
-  // si las nubes de ayer no están, la Tierra se ve despejada
-  cargador.load('datos/nubes.webp', imagen => {
-    const nubes = crear(true, imagen)
-    nubes.wrapS = THREE.RepeatWrapping
-    comunes.nubes.value = nubes
-    comunes.hayNubes.value = 1
-  }, undefined, () => {})
+  /** Las fotos de la Tierra entera. Ya en la placa se sueltan: descomprimidas ocupan 110 MB. */
+  function traerEnteras() {
+    for (const [uniforme, archivo, gris, alLlegar, alFallar] of [
+      [dia, `img/dia-${medida}.webp`, false], [noche, `img/noche-${medida}.webp`, true], [comunes.resplandor, 'img/resplandor.webp', true],
+      // si las nubes de ayer no están, la Tierra se ve despejada
+      [comunes.nubes, 'datos/nubes.webp', true, nubes => { nubes.wrapS = THREE.RepeatWrapping; comunes.hayNubes.value = 1 }, () => {}],
+    ]) {
+      uniforme.value = null
+      cargador.load(archivo, imagen => {
+        uniforme.value = Object.assign(crear(gris, imagen), { onUpdate: () => imagen.close() })
+        alLlegar?.(uniforme.value)
+      }, undefined, alFallar ?? console.warn)
+    }
+  }
+  traerEnteras()
 
   // ---- mosaicos
-  const mosaicos = new Map(), maximo = chico ? 14 : 44 // cada uno ocupa unos 12 MB en la placa
+  const mosaicos = new Map(), maximo = chico ? 14 : 32 // cada uno ocupa unos 12 MB en la placa; con más solo se afina el borde, que se ve de canto
   const porSubir = [] // van a la placa de a uno por cuadro
   let cargando = 0
   const centros = []
@@ -166,7 +170,7 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
       grupo.add(malla)
     } catch {
       // sin este mosaico se sigue viendo la imagen entera; se reintenta más tarde
-      setTimeout(() => mosaicos.delete(clave), 15_000)
+      setTimeout(() => { if (mosaicos.get(clave) === mosaico) mosaicos.delete(clave) }, 15_000)
     } finally {
       cargando--
     }
@@ -182,10 +186,11 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
 
   return {
     grupo,
-    /** Saca todos los mosaicos: los que hagan falta se vuelven a pedir. */
+    /** La placa se reinició y perdió las fotos: se vuelven a pedir todas. */
     olvidar() {
       for (const { malla } of mosaicos.values()) if (malla) soltar(malla)
       mosaicos.clear()
+      traerEnteras()
     },
     /** Trae los mosaicos que hacen falta desde donde está la cámara. */
     acercar(camara) {

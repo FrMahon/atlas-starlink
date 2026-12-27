@@ -16,7 +16,8 @@ Proyecto independiente, sin relación con SpaceX.
 
 - Adoptar el más cercano a tu ubicación o a una ciudad, ponerle nombre y compartirlo con un link.
 - Tocar cualquier satélite y volar con él. El modelo cambia según sea V1, V2 Mini o V3.
-- Tocar cada parte del satélite para saber qué es: antenas, láseres, paneles, motor.
+- Tocar cada parte del satélite para saber qué es, separar sus piezas y ver qué está confirmado, con su fuente, y qué no
+  publicó SpaceX.
 - Ver su velocidad y su altura en vivo, su recorrido de la próxima vuelta y datos curiosos de cada uno: cuántos
   amaneceres ve por día o cuántas veces habría ido a la Luna.
 - Saber cuándo pasa por tu cielo de noche, y para dónde mirar.

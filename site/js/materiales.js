@@ -2,6 +2,10 @@
 import * as THREE from 'three'
 
 export const azar = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
+/** Hasta dónde brilla lo común, en luz lineal. Lo que lo pasa resplandece, y eso queda para el sol, lo elegido y las luces. */
+export const TOPE = 1.2
+export const topar = efecto => { efecto.fragmentShader = efecto.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = min(outgoingLight, ${TOPE.toFixed(1)});\n#include <opaque_fragment>`) }
+const LUCES = ['plasma', 'baliza']
 const LADO = 256 // de la lámina arrugada, en puntos; se repite sin que se note la unión
 
 const ajustar = (textura, repetir) => {
@@ -188,6 +192,7 @@ export function crearMateriales() {
     cobre: () => metal('#b8693c', .95, .4),
     oro: () => metal('#c9a154', .95, .36),
     cable: () => metal('#7d4c1c', .2, .5),
+    circuito: () => metal('#1f4a38', .15, .5),
     mantaOro: () => manta('#d9973a', .34),
     mantaPlata: () => manta('#c9ced6', .42),
     chapa: () => dibujado(dePlaca, { color: '#8b939e', ...metros() }),
@@ -195,9 +200,10 @@ export function crearMateriales() {
     antena: () => dibujado(panal('#c3c8ce', '#9aa1aa'), metros()),
     antenaCelular: () => dibujado(panal('#eceef0', '#b9bec5'), metros()),
     lente: () => new THREE.MeshPhysicalMaterial({ color: '#16283f', metalness: .3, roughness: .04, clearcoat: 1, iridescence: .7, iridescenceIOR: 1.8 }),
-    plasma: () => new THREE.MeshStandardMaterial({ color: '#0a0a12', emissive: '#7483ff', emissiveIntensity: .42 }),
-    baliza: () => new THREE.MeshStandardMaterial({ color: '#3a0808', emissive: '#ff3a2a', emissiveIntensity: 1.4 }),
+    plasma: () => new THREE.MeshStandardMaterial({ color: '#0a0a12', emissive: '#7483ff', emissiveIntensity: 9 }),
+    baliza: () => new THREE.MeshStandardMaterial({ color: '#3a0808', emissive: '#ff3a2a', emissiveIntensity: 9 }),
   }
   const hechos = {}
-  return new Proxy(recetas, { get: (_, nombre) => hechos[nombre] ??= recetas[nombre]() })
+  const hacer = nombre => LUCES.includes(nombre) ? recetas[nombre]() : Object.assign(recetas[nombre](), { onBeforeCompile: topar })
+  return new Proxy(recetas, { get: (_, nombre) => hechos[nombre] ??= hacer(nombre) })
 }

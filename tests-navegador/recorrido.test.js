@@ -38,12 +38,13 @@ before(async () => {
 })
 after(async () => { await navegador?.close(); servidor.close() })
 
-async function abrir(ruta = '', opciones = {}, antes = () => {}) {
+async function abrir(ruta = '', opciones = {}, antes = () => {}, preparar = () => {}) {
   const contexto = await navegador.newContext({ viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce', ...opciones })
   const pagina = await contexto.newPage(), errores = [], pedidos = []
   pagina.on('pageerror', e => errores.push(String(e)))
   pagina.on('request', p => pedidos.push(p.url()))
   await pagina.addInitScript(antes)
+  await preparar(pagina)
   await pagina.goto(base + ruta)
   await pagina.locator('#ayuda', { hasText: 'Buscando' }).waitFor({ state: 'hidden', timeout: 60_000 })
   const dice = (selector, texto) => pagina.locator(selector, { hasText: texto }).waitFor({ state: 'attached', timeout: 30_000 }) // en pantallas chicas la historia está en el panel plegado
@@ -90,6 +91,26 @@ test('las partes se recorren y se cierran con el teclado', async () => {
   await contexto.close()
 })
 
+test('una parte muestra sus fuentes, sus piezas se marcan y el satélite se separa y se vuelve a juntar', async () => {
+  const { contexto, pagina, errores, dice } = await abrir('?norad=44714&lanzamiento=2019-074')
+  await pagina.click('#partes')
+  while (await pagina.textContent('#parte-nombre') !== 'Motor') await pagina.click('#otra-parte')
+  await dice('#parte-sabido', 'kriptón')
+  assert.match(await pagina.getAttribute('#parte-sabido a', 'href'), /^https:/)
+  await dice('#parte-callado', 'Cuántos motores tiene')
+  const anodo = pagina.locator('#parte-piezas li', { hasText: 'Ánodo' })
+  assert.match(await anodo.textContent(), /No publicado/)
+  await anodo.locator('button').click()
+  assert.equal(await anodo.locator('button').getAttribute('aria-pressed'), 'true')
+  await pagina.click('#separar')
+  await dice('#separar', 'Juntar las piezas')
+  await pagina.click('#separar')
+  await dice('#separar', 'Separar las piezas')
+  assert.equal(await pagina.locator('#parte-piezas [aria-pressed=true]').count(), 0)
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
 test('la ubicación no sale del navegador', async () => {
   const { contexto, pagina, pedidos, dice } = await abrir('', { geolocation: { latitude: -38.7183, longitude: -62.2661 }, permissions: ['geolocation'] })
   await pagina.click('#ubicarme')
@@ -130,12 +151,20 @@ test('las fotos de la Tierra entran ya descomprimidas, y los mosaicos de a uno p
 })
 
 test('si la placa de video se reinicia, la Tierra vuelve a pedir sus fotos', async () => {
-  const { contexto, pagina, errores, pedidos } = await abrir('?norad=44714&lanzamiento=2019-074')
+  const { contexto, pagina, errores, pedidos } = await abrir('?norad=44714&lanzamiento=2019-074', {}, () => {
+    window.abiertas = new Set()
+    const crear = window.createImageBitmap, cerrar = ImageBitmap.prototype.close
+    window.createImageBitmap = async (...datos) => { const imagen = await crear(...datos); abiertas.add(imagen); return imagen }
+    ImageBitmap.prototype.close = function () { abiertas.delete(this); cerrar.call(this) }
+  })
+  const enteras = () => pedidos.filter(p => /img\/(dia|noche|resplandor)[^/]*\.webp|nubes\.webp/.test(p)).length
+  const sinSoltar = () => pagina.evaluate(() => [...abiertas].filter(imagen => imagen.width !== imagen.height).length) // las enteras no son cuadradas
   const mosaicos = () => pedidos.filter(p => p.includes('/mosaicos/')).length
   const hasta = async cuantos => { for (let i = 0; i < 300 && mosaicos() < cuantos; i++) await pagina.waitForTimeout(100) }
   await hasta(8)
   await pagina.waitForTimeout(3000) // que terminen de entrar todos los que se ven
   const antes = mosaicos()
+  assert.deepEqual([enteras(), await sinSoltar()], [4, 0]) // ya en la placa, no ocupan también memoria común
   await pagina.evaluate(async () => {
     const placa = document.querySelector('#mundo').getContext('webgl2').getExtension('WEBGL_lose_context')
     placa.loseContext()
@@ -144,6 +173,48 @@ test('si la placa de video se reinicia, la Tierra vuelve a pedir sus fotos', asy
   })
   await hasta(antes + 8)
   assert.ok(antes >= 8 && mosaicos() >= antes + 8, `antes ${antes}, después ${mosaicos()}`)
+  assert.equal(enteras(), 8)
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('sin 3D igual se abre la ficha', async () => {
+  const { contexto, pagina, errores, dice } = await abrir('?norad=44714&lanzamiento=2019-074', {}, () => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await dice('#historia', 'Salió el 11 de noviembre de 2019')
+  assert.ok(await pagina.evaluate(() => document.body.classList.contains('sin-mundo')))
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('con ?metricas se ve cuánto cuesta dibujar, y si la placa se va y no vuelve se sigue sin 3D', async () => {
+  const { contexto, pagina, errores, dice } = await abrir('?norad=44714&lanzamiento=2019-074&metricas')
+  await dice('#metricas', /\d+ cuadros por segundo[^]*[1-9]\d* dibujos[^]*satélites a la vista[^]*densidad/)
+  await pagina.click('#partes')
+  await pagina.evaluate(() => {
+    const lienzo = document.querySelector('#mundo')
+    window.placa = lienzo.getContext('webgl2')
+    placa.getExtension('WEBGL_lose_context').loseContext()
+  })
+  await pagina.locator('body.sin-mundo').waitFor({ timeout: 30_000 })
+  await dice('#vuelo', 'km de altura')
+  assert.ok(await pagina.evaluate(() => placa.isContextLost()))
+  assert.equal(await pagina.locator('#metricas').isVisible(), false)
+  await pagina.click('#volver')
+  await dice('#ayuda', 'no puede mostrar el mundo 3D')
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('un corte de red no frena la página, y sin los cohetes igual se cuenta la historia', async () => {
+  let cortes = 0
+  const { contexto, pagina, errores, dice } = await abrir('?norad=44714&lanzamiento=2019-074', {}, () => {}, async pagina => {
+    await pagina.route('**/datos/flota.json', ruta => cortes++ ? ruta.continue() : ruta.abort())
+    await pagina.route('**/datos/lanzamientos.json', ruta => ruta.abort())
+  })
+  await dice('#historia', 'Salió el 11 de noviembre de 2019')
+  assert.equal(cortes, 2)
   assert.deepEqual(errores, [])
   await contexto.close()
 })

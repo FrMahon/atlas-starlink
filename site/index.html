@@ -24,6 +24,7 @@
 <body>
 <canvas id="mundo" tabindex="-1" aria-label="La Tierra vista desde el espacio, con los satélites Starlink moviéndose alrededor"></canvas>
 <div id="etiqueta" aria-hidden="true" hidden></div>
+<pre id="metricas" aria-hidden="true" hidden></pre>
 
 <header>
   <h1>Adoptá un Starlink</h1>
@@ -58,6 +59,16 @@
       <h3 id="parte-nombre"></h3>
       <p id="parte-texto"></p>
     </div>
+    <div id="parte-datos" tabindex="0" role="region" aria-label="Qué se sabe de esta parte">
+      <h4 id="titulo-sabido">Lo que está confirmado</h4>
+      <ul id="parte-sabido"></ul>
+      <h4>Lo que SpaceX no publicó</h4>
+      <ul id="parte-callado"></ul>
+      <h4>Sus piezas</h4>
+      <ul id="parte-piezas"></ul>
+      <p class="fuente">No hay planos públicos. La forma y el lugar de cada pieza son aproximados, aunque esté confirmado que existe.</p>
+    </div>
+    <button type="button" id="separar">Separar las piezas</button>
     <button type="button" id="otra-parte">Ver otra parte</button>
     <button type="button" id="cerrar-parte">Listo</button>
   </div>
