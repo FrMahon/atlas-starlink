@@ -100,20 +100,27 @@ function crearSol() {
   return sprite
 }
 
-/** Lo que se refleja en el metal del satélite: negro arriba, el azul de la Tierra abajo. */
+/** Lo que se refleja en el metal del satélite: arriba, el cielo con la franja de la galaxia; abajo, la Tierra con nubes y su borde de aire. */
 function crearReflejos(pintor) {
   const escena = new THREE.Scene()
   escena.add(new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide,
     vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 v; void main() {
-      float y = normalize(v).y;
-      vec3 tierra = mix(vec3(.5, .72, 1.15), vec3(.12, .26, .5), smoothstep(-.25, -1., y));
-      gl_FragColor = vec4(mix(tierra, vec3(.012, .015, .025), smoothstep(-.34, -.2, y)), 1.);
+    fragmentShader: `varying vec3 v;
+    float nube(vec3 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * sin(p.x + 1.7 * sin(p.y * .9 + float(i))) * sin(p.z + 1.3 * sin(p.x * .8)); p = p.zxy * 2.1; a *= .55; } return smoothstep(-.05, .4, s); }
+    void main() {
+      vec3 d = normalize(v);
+      float galaxia = exp(-14. * pow(dot(d, normalize(vec3(.5, .62, -.6))), 2.));
+      vec3 cielo = vec3(.012, .015, .025) + vec3(.05, .055, .08) * galaxia;
+      vec3 suelo = d / max(-d.y, .12); // las nubes se achican hacia el horizonte
+      vec3 tierra = mix(vec3(.4, .62, 1.05), vec3(.07, .18, .42), smoothstep(-.3, -1., d.y));
+      tierra = mix(tierra, vec3(1.15, 1.2, 1.3), nube(suelo * 4.) * .75);
+      vec3 borde = vec3(.5, .85, 1.7) * smoothstep(-.4, -.3, d.y) * smoothstep(-.2, -.29, d.y);
+      gl_FragColor = vec4(mix(tierra, cielo, smoothstep(-.32, -.27, d.y)) + borde, 1.);
     }`,
   })))
   const generador = new THREE.PMREMGenerator(pintor)
-  const { texture } = generador.fromScene(escena, .02)
+  const { texture } = generador.fromScene(escena, .008)
   generador.dispose()
   return texture
 }
@@ -358,7 +365,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       luzSol.target.position.copy(modelo.position)
       luzSol.position.copy(sol.value).multiplyScalar(modelo.userData.radio * 3).add(modelo.position)
       const deDia = THREE.MathUtils.smoothstep(suelo.dot(sol.value), -.25, .35)
-      escena.environmentIntensity = .75 + .25 * deDia
+      escena.environmentIntensity = .62 + .38 * deDia
       escena.environmentRotation.setFromQuaternion(marco)
       // por debajo del satélite se puede pasar mientras la cámara no toque el suelo
       giroCercano.maxPolarAngle = Math.PI / 2 + Math.asin(Math.min((modelo.position.length() - 1.012) / cercana.position.length(), .93))

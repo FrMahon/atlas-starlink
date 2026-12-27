@@ -40,3 +40,16 @@ test('cada modelo tiene solo las partes que se sabe que lleva', () => {
   assert.match(explicar('motor', 'v2').texto, /argón/)
   assert.doesNotMatch(explicar('motor', 'v3').texto, /kriptón|argón/) // SpaceX no lo dijo
 })
+
+test('los modelos no pasan el presupuesto de triángulos ni tienen puntos rotos', () => {
+  for (const modelo of ['v1', 'v15', 'v2', 'celular', 'v3']) {
+    let triangulos = 0
+    crearSatelite(modelo).traverse(o => {
+      if (!o.isMesh) return
+      const { position, normal, uv } = o.geometry.attributes
+      triangulos += position.count / 3
+      for (const { array } of [position, normal, uv]) assert.ok(array.every(Number.isFinite), `${modelo}: ${o.userData.parte}`)
+    })
+    assert.ok(triangulos < 60_000, `${modelo}: ${triangulos}`)
+  }
+})
