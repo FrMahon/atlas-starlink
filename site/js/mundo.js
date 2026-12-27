@@ -358,7 +358,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
       luzSol.target.position.copy(modelo.position)
       luzSol.position.copy(sol.value).multiplyScalar(modelo.userData.radio * 3).add(modelo.position)
       const deDia = THREE.MathUtils.smoothstep(suelo.dot(sol.value), -.25, .35)
-      escena.environmentIntensity = .32 + .68 * deDia
+      escena.environmentIntensity = .75 + .25 * deDia
       escena.environmentRotation.setFromQuaternion(marco)
       // por debajo del satélite se puede pasar mientras la cámara no toque el suelo
       giroCercano.maxPolarAngle = Math.PI / 2 + Math.asin(Math.min((modelo.position.length() - 1.012) / cercana.position.length(), .93))

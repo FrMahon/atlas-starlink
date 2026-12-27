@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 
 const COLUMNAS = 16, FILAS = 8
-const LADO = { dia: 1350, noche: 843.75 }, BORDE = 4 // como los deja herramientas/texturas.py
+const LADO = 1350, BORDE = 4 // como los deja herramientas/texturas.py
 const A_LA_VEZ = 6, SIN_USAR_MS = 4000
 
 const VERTICE = /* glsl */ `
@@ -13,7 +13,7 @@ const VERTICE = /* glsl */ `
   }`
 
 const FRAGMENTO = /* glsl */ `
-  uniform sampler2D dia, noche, nubes; uniform vec4 recorteDia, recorteNoche; uniform vec3 sol;
+  uniform sampler2D dia, noche, resplandor, nubes; uniform vec4 recorte; uniform vec3 sol;
   uniform float hayNubes, detalle, aparece;
   varying vec2 vLocal, vMapa; varying vec3 vMundo;
 
@@ -36,7 +36,7 @@ const FRAGMENTO = /* glsl */ `
   void main() {
     vec3 n = normalize(vMundo), mira = normalize(cameraPosition - vMundo);
     float alto = dot(n, sol);                       // 1: mediodía, 0: horizonte, -1: medianoche
-    vec3 d = texture2D(dia, recorteDia.xy + vLocal * recorteDia.zw).rgb;
+    vec3 d = texture2D(dia, recorte.xy + vLocal * recorte.zw).rgb;
     // la foto trae el fondo del mar casi negro; desde arriba el agua profunda se ve azul
     float agua = max(smoothstep(.004, .03, d.b - d.r), 1. - smoothstep(.004, .012, d.g)) * (1. - smoothstep(.05, .2, d.r));
     d = mix(d, d * .55 + vec3(.004, .022, .062), agua);
@@ -53,10 +53,12 @@ const FRAGMENTO = /* glsl */ `
     vec3 tono = mix(vec3(1.05, .62, .42), vec3(1.), smoothstep(-.02, .3, alto)); // al atardecer se tiñen
     suelo = mix(suelo, tono * (.04 + .98 * pow(max(alto, 0.), .75)), nube * .94);
 
-    vec3 luces = texture2D(noche, recorteNoche.xy + vLocal * recorteNoche.zw).rgb;
-    float ciudad = smoothstep(.045, .75, max(luces.r, luces.g));
-    vec3 deNoche = vec3(.0015, .003, .009) + d * vec3(.012, .02, .045)
-      + ciudad * mix(vec3(1.2, .62, .24), vec3(1.5, 1.2, .82), ciudad) * (1. - .8 * nube) + nube * vec3(.008, .012, .022);
+    // de noche: ámbar en rutas y pueblos, blanco solo en el centro de las ciudades, y un halo que las nubes difunden
+    float foco = texture2D(noche, recorte.xy + vLocal * recorte.zw).r, halo = texture2D(resplandor, vMapa).r;
+    vec3 brasa = mix(mix(vec3(1., .36, .08), vec3(1., .6, .24), smoothstep(.05, .6, foco)), vec3(1., .86, .64), smoothstep(.75, 1., foco));
+    float fuerza = pow(foco, 1.35 + 1.5 * detalle) * 1.1; // de lejos las ciudades son puntos: sin esto no se verían
+    vec3 deNoche = vec3(.0012, .0025, .008) + dot(d, vec3(.3, .5, .2)) * vec3(.014, .024, .052) + nube * vec3(.0045, .0075, .017)
+      + brasa * fuerza * (1. - .94 * nube) + vec3(1., .5, .19) * halo * halo * (.16 + .38 * nube);
     vec3 color = mix(deNoche, suelo, smoothstep(-.12, .16, alto));
 
     // el aire se ve de canto: azul de día, cobrizo donde está amaneciendo o anocheciendo
@@ -81,27 +83,29 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
   const grupo = new THREE.Group()
   // las fotos se descomprimen aparte: hacerlo al dibujar trababa la imagen
   const cargador = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
-  const preparar = (t, color = true) => {
-    if (color) t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = anisotropia
-    return t
-  }
-  const poner = (textura, imagen) => Object.assign(textura, { image: imagen, needsUpdate: true })
-  const entera = nombre => {
-    const textura = preparar(new THREE.Texture())
-    cargador.load(`img/${nombre}-${chico ? 'chica' : 'grande'}.webp`, imagen => poner(textura, imagen), undefined, console.warn)
+  /** Las grises (luces, resplandor, nubes) ocupan un solo canal: un cuarto de memoria. */
+  const crear = (gris, imagen) => {
+    const textura = Object.assign(new THREE.Texture(imagen), gris ? { format: THREE.RedFormat } : { colorSpace: THREE.SRGBColorSpace })
+    textura.anisotropy = anisotropia
+    textura.needsUpdate = !!imagen
     return textura
   }
-  const comunes = { sol, nubes: { value: null }, hayNubes: { value: 0 }, detalle: { value: 0 } }
+  const entera = (archivo, gris) => {
+    const textura = crear(gris)
+    cargador.load(archivo, imagen => { textura.image = imagen; textura.needsUpdate = true }, undefined, console.warn)
+    return textura
+  }
+  const medida = chico ? 'chica' : 'grande'
+  const comunes = { sol, nubes: { value: null }, hayNubes: { value: 0 }, detalle: { value: 0 }, resplandor: { value: entera('img/resplandor.webp', true) } }
 
   grupo.add(new THREE.Mesh(
     new THREE.SphereGeometry(.9992, 160, 80),
     new THREE.ShaderMaterial({
       vertexShader: VERTICE, fragmentShader: FRAGMENTO,
       uniforms: {
-        ...comunes, dia: { value: entera('dia') }, noche: { value: entera('noche') }, aparece: { value: 1 },
+        ...comunes, dia: { value: entera(`img/dia-${medida}.webp`) }, noche: { value: entera(`img/noche-${medida}.webp`, true) }, aparece: { value: 1 },
         zona: { value: new THREE.Vector4(0, 0, 1, 1) },
-        recorteDia: { value: new THREE.Vector4(0, 0, 1, 1) }, recorteNoche: { value: new THREE.Vector4(0, 0, 1, 1) },
+        recorte: { value: new THREE.Vector4(0, 0, 1, 1) },
       },
     }),
   ))
@@ -115,14 +119,14 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
 
   // si las nubes de ayer no están, la Tierra se ve despejada
   cargador.load('datos/nubes.webp', imagen => {
-    const nubes = poner(preparar(new THREE.Texture(), false), imagen)
+    const nubes = crear(true, imagen)
     nubes.wrapS = THREE.RepeatWrapping
     comunes.nubes.value = nubes
     comunes.hayNubes.value = 1
   }, undefined, () => {})
 
   // ---- mosaicos
-  const mosaicos = new Map(), maximo = chico ? 14 : 44 // cada uno ocupa unos 14 MB en la placa
+  const mosaicos = new Map(), maximo = chico ? 14 : 44 // cada uno ocupa unos 12 MB en la placa
   const porSubir = [] // van a la placa de a uno por cuadro
   let cargando = 0
   const centros = []
@@ -132,10 +136,7 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
       centros.push({ columna, fila, centro: new THREE.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)) })
     }
   }
-  const recorte = lado => {
-    const total = lado + 2 * BORDE
-    return new THREE.Vector4(BORDE / total, BORDE / total, lado / total, lado / total)
-  }
+  const total = LADO + 2 * BORDE, RECORTE = new THREE.Vector4(BORDE / total, BORDE / total, LADO / total, LADO / total)
 
   async function cargar({ columna, fila }, clave) {
     const mosaico = { usado: performance.now(), malla: null }
@@ -143,8 +144,8 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
     cargando++
     try {
       const imagenes = await Promise.all(['dia', 'noche'].map(n => cargador.loadAsync(`img/mosaicos/${n}-${columna}-${fila}.webp`)))
-      const [dia, noche] = await Promise.all(imagenes.map(imagen => new Promise(lista => {
-        const textura = poner(preparar(new THREE.Texture()), imagen)
+      const [dia, noche] = await Promise.all(imagenes.map((imagen, i) => new Promise(lista => {
+        const textura = crear(i === 1, imagen)
         porSubir.push(() => { subir(textura); imagen.close(); lista(textura) })
       })))
       const malla = new THREE.Mesh(
@@ -154,7 +155,7 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
           uniforms: {
             ...comunes, dia: { value: dia }, noche: { value: noche }, aparece: { value: 0 },
             zona: { value: new THREE.Vector4(columna / COLUMNAS, 1 - (fila + 1) / FILAS, 1 / COLUMNAS, 1 / FILAS) },
-            recorteDia: { value: recorte(LADO.dia) }, recorteNoche: { value: recorte(LADO.noche) },
+            recorte: { value: RECORTE },
           },
         }),
       )
