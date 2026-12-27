@@ -94,7 +94,7 @@ test('la ubicación no sale del navegador', async () => {
   const { contexto, pagina, pedidos, dice } = await abrir('', { geolocation: { latitude: -38.7183, longitude: -62.2661 }, permissions: ['geolocation'] })
   await pagina.click('#ubicarme')
   await dice('#historia', 'tuyo. Salió')
-  assert.deepEqual(pedidos.filter(p => /38\.7|62\.2/.test(p) || !(p.startsWith(base) || p.startsWith('blob:'))), [])
+  assert.deepEqual(pedidos.filter(p => /38\.7|62\.2/.test(p) || !p.startsWith(base)), [])
   await contexto.close()
 })
 
@@ -125,6 +125,25 @@ test('las fotos de la Tierra entran ya descomprimidas, y los mosaicos de a uno p
   await pagina.waitForFunction(() => subidas.listas + subidas.sinDescomprimir >= 8, null, { timeout: 60_000 })
   const { sinDescomprimir, juntas } = await pagina.evaluate(() => subidas)
   assert.deepEqual({ sinDescomprimir, juntas }, { sinDescomprimir: 0, juntas: 1 })
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('si la placa de video se reinicia, la Tierra vuelve a pedir sus fotos', async () => {
+  const { contexto, pagina, errores, pedidos } = await abrir('?norad=44714&lanzamiento=2019-074')
+  const mosaicos = () => pedidos.filter(p => p.includes('/mosaicos/')).length
+  const hasta = async cuantos => { for (let i = 0; i < 300 && mosaicos() < cuantos; i++) await pagina.waitForTimeout(100) }
+  await hasta(8)
+  await pagina.waitForTimeout(3000) // que terminen de entrar todos los que se ven
+  const antes = mosaicos()
+  await pagina.evaluate(async () => {
+    const placa = document.querySelector('#mundo').getContext('webgl2').getExtension('WEBGL_lose_context')
+    placa.loseContext()
+    await new Promise(listo => setTimeout(listo, 500))
+    placa.restoreContext()
+  })
+  await hasta(antes + 8)
+  assert.ok(antes >= 8 && mosaicos() >= antes + 8, `antes ${antes}, después ${mosaicos()}`)
   assert.deepEqual(errores, [])
   await contexto.close()
 })

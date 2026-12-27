@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from pipeline.controles import controlar
+from pipeline.definitions import CONTROLES
 
 HOY = date(2026, 12, 26)
 
@@ -26,10 +27,7 @@ def resultado(con, nombre, anterior=None, minimo=1000):
 def test_datos_sanos_pasan_todo(datos):
     controles = controlar(datos, None, HOY, minimo=1000)
     assert [c.nombre for c in controles if not c.ok] == []
-    assert {c.nombre: c.grave for c in controles} == {
-        "cantidad": True, "sin_duplicados": True, "alturas": True,
-        "con_lanzamiento": True, "frescura": True, "catalogo_al_dia": False,
-    }
+    assert [c.nombre for c in controles] == list(CONTROLES)
 
 
 def test_cantidad_minima(datos):
@@ -64,9 +62,13 @@ def test_con_lanzamiento(datos):
     assert not resultado(datos, "con_lanzamiento").ok
 
 
-def test_frescura(datos):
-    datos.execute("update orbitas set epoca = timestamp '2026-12-23 23:00'")
-    assert not resultado(datos, "frescura").ok
+@pytest.mark.parametrize("epoca, ok", [
+    ("2026-12-23 23:00", False), ("2026-12-24 01:00", True), ("2026-12-26 20:00", True),
+    ("2026-12-27 01:00", False),  # datos de otro día con la fecha de este
+])
+def test_frescura(datos, epoca, ok):
+    datos.execute(f"update orbitas set epoca = timestamp '{epoca}'")
+    assert resultado(datos, "frescura").ok is ok
 
 
 def test_catalogo_al_dia(datos):
@@ -74,6 +76,6 @@ def test_catalogo_al_dia(datos):
     assert not resultado(datos, "catalogo_al_dia").ok
 
 
-def test_sin_datos_falla_todo_lo_grave(datos):
+def test_sin_datos_falla_todo(datos):
     datos.execute("delete from orbitas")
-    assert not any(c.ok for c in controlar(datos, None, HOY) if c.grave and c.nombre != "sin_duplicados")
+    assert [c.nombre for c in controlar(datos, None, HOY, minimo=1000) if c.ok] == ["sin_duplicados"]

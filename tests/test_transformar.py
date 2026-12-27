@@ -57,7 +57,7 @@ def test_foto_idempotente(con, muestras, tmp_path):
 def lanzamiento(designador, vuelo):
     return {
         "launch_designator": designador, "name": "Falcon 9 | X", "net": "2024-08-20T13:20:00Z",
-        "mission": {"name": "X"}, "pad": {"location": {"name": "Cabo"}},
+        "pad": {"location": {"name": "Cabo"}},
         "rocket": {"launcher_stage": [{"launcher_flight_number": vuelo, "launcher": {"serial_number": "B1"}}]},
     }
 
@@ -76,4 +76,4 @@ def test_lanzamientos_se_actualizan(con, tmp_path):
 def test_lanzamiento_completo(con, muestras, tmp_path):
     transformar.cargar_lanzamientos(con, [muestras / "lanzamientos_0.json"], tmp_path / "g.parquet")
     fila = con.execute("select * exclude fecha, fecha::date from lanzamientos where lanzamiento = '2019-074'").fetchone()
-    assert fila == ("2019-074", "Starlink 1", "Cape Canaveral SFS, FL, USA", "B1048", 4, date(2019, 11, 11))
+    assert fila == ("2019-074", "Cape Canaveral SFS, FL, USA", "B1048", 4, date(2019, 11, 11))

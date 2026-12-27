@@ -80,8 +80,8 @@ test('la línea de altura va de punta a punta y no exagera cambios chicos', () =
 test('cuenta cuándo pasa por el cielo y para dónde mirar', () => {
   const inicio = new Date(2026, 11, 28, 21, 14).getTime()
   const frase = fraseCielo({ inicio, fin: inicio + 200_000, desde: 315, hasta: 92 }, 'Bahía Blanca')
-  assert.match(frase, /^Pasa por el cielo de Bahía Blanca el lunes 28 de diciembre a las 21:14, durante unos 3 minutos\./)
+  assert.match(frase, /^Pasa por el cielo de Bahía Blanca el lunes 28 de diciembre a las 21:14, hora de tu dispositivo, durante unos 3 minutos\./)
   assert.match(frase, /Aparece por el noroeste y se va hacia el este\./)
-  assert.match(fraseCielo({ inicio, fin: inicio + 60_000, desde: 359, hasta: 181 }, ''), /por tu cielo .* durante 1 minuto\. Aparece por el norte y se va hacia el sur/)
+  assert.match(fraseCielo({ inicio, fin: inicio + 60_000, desde: 359, hasta: 181 }, ''), /por tu cielo .* a las 21:14, durante 1 minuto\. Aparece por el norte y se va hacia el sur/)
   assert.match(fraseCielo(null, 'Lima'), /En los próximos 3 días no se va a poder ver desde Lima/)
 })

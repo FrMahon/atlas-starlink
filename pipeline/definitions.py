@@ -13,7 +13,7 @@ from pipeline.controles import controlar
 from pipeline.publicar import publicar
 
 MINIMO_SATELITES = 8000
-CONTROLES = {
+CONTROLES = {  # True: si falla, no se publica
     "cantidad": True, "sin_duplicados": True, "alturas": True,
     "con_lanzamiento": True, "frescura": True, "catalogo_al_dia": False,
 }
@@ -92,7 +92,7 @@ def controles():
                 asset_key=tablas.key,
                 check_name=control.nombre,
                 passed=control.ok,
-                severity=dg.AssetCheckSeverity.ERROR if control.grave else dg.AssetCheckSeverity.WARN,
+                severity=dg.AssetCheckSeverity.ERROR if CONTROLES[control.nombre] else dg.AssetCheckSeverity.WARN,
                 description=control.detalle,
             )
 

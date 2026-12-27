@@ -80,7 +80,6 @@ def cargar_lanzamientos(con, archivos: list[Path], guardados: Path) -> None:
         create or replace table lanzamientos as
         select
             l ->> '$.launch_designator' as lanzamiento,
-            l ->> '$.mission.name' as mision,
             (l ->> '$.net')::timestamptz at time zone 'UTC' as fecha,
             l ->> '$.pad.location.name' as base,
             l ->> '$.rocket.launcher_stage[0].launcher.serial_number' as propulsor,

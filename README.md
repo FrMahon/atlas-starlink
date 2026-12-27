@@ -58,7 +58,7 @@ Dagster lo orquesta y GitHub Actions lo corre una vez por día.
 | Duplicados | Ninguno | No publica |
 | Alturas | 99,9 % entre 100 y 2.000 km | No publica |
 | Lanzamiento | 99 % cruza con su cohete | No publica |
-| Frescura | La mitad de los datos, de 2 días o menos | No publica |
+| Frescura | La mitad de los datos, de 2 días o menos, y no de una fecha posterior | No publica |
 | Catálogo | 90 % con ficha en GCAT | Avisa |
 
 ## Correrlo
