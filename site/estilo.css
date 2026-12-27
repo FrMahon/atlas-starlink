@@ -77,7 +77,7 @@ dt { color: var(--suave) }
 #curiosidades li { margin-top: .45rem; line-height: 1.4; text-wrap: pretty }
 dd { margin: 0; font-weight: 560; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
 figure { margin-top: .9rem }
-svg { background: #070c18; display: block; width: 100%; overflow: hidden; border-radius: 3px }
+svg { background: #070c18; display: block; width: 100%; overflow: hidden }
 svg image { opacity: .5 }
 .grilla { stroke: #a3b1cd; stroke-width: .5; opacity: .3; fill: none }
 #recorrido { stroke: var(--rosa); stroke-width: 1.8; fill: none; stroke-linejoin: round }

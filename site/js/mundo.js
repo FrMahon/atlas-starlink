@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { lugar } from './orbitas.js'
-import { crearSatelite } from './satelite.js'
+import { crearSatelite, MODELOS } from './satelite.js'
 import { crearTierra } from './tierra.js'
 
 const ROSA = '#ff5c7c'
@@ -126,9 +126,12 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
   const escena = new THREE.Scene()
   const camara = new THREE.PerspectiveCamera(40, 1, .002, 90)
 
+  // La placa compila los efectos aparte. Si se compilaran recién al mostrarlos, la imagen se frenaría.
+  const compilar = objeto => pintor.compileAsync(objeto, camara, escena)
+
   // ---- Tierra, sol y estrellas
   const sol = { value: new THREE.Vector3(1, 0, 0) }
-  const tierra = crearTierra(sol, { chico, anisotropia: Math.min(pintor.capabilities.getMaxAnisotropy(), 8) })
+  const tierra = crearTierra(sol, { chico, anisotropia: Math.min(pintor.capabilities.getMaxAnisotropy(), 8), subir: textura => pintor.initTexture(textura), compilar })
   escena.add(tierra.grupo)
   const cielo = crearCielo(), astro = crearSol(), luzSol = new THREE.DirectionalLight('#fff4e0', 3.6)
   luzSol.castShadow = true
@@ -154,7 +157,9 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false })
   const flota = new THREE.Points(puntos, material(VERTICE_FLOTA, FRAGMENTO_FLOTA))
   const cometas = new THREE.LineSegments(estelas, material(VERTICE_ESTELA, FRAGMENTO_COLOR))
-  const camino = new THREE.Line(new THREE.BufferGeometry(), material(VERTICE_CAMINO, FRAGMENTO_COLOR, { ahora: { value: 0 } }))
+  const recorrer = (recorrido, desde) => new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.BufferAttribute(recorrido, 3)).setAttribute('minuto', new THREE.BufferAttribute(new Float32Array(desde), 1))
+  const camino = new THREE.Line(recorrer(new Float32Array(6), [0, 0]), material(VERTICE_CAMINO, FRAGMENTO_COLOR, { ahora: { value: 0 } }))
   let modelo = null
   // la plomada: una recta del satélite al suelo, para ver la altura
   const plomada = new THREE.Line(
@@ -272,6 +277,27 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]
   }
 
+  // si la placa de video se reinicia, se arma de nuevo lo que vivía solo en ella
+  canvas.addEventListener('webglcontextrestored', () => {
+    escena.environment = crearReflejos(pintor)
+    tierra.olvidar()
+  })
+  /** Dibuja todo una vez adentro de la Tierra, donde no se ve: la primera vez es lenta y así no se nota al elegir un satélite. */
+  async function precalentar() {
+    await compilar(escena)
+    const marcas = new THREE.Group().add(...[camino, plomada, pie, hilo, casa].map(o => Object.assign(o.clone(), { visible: true })))
+    for (const hacer of [() => marcas, ...MODELOS.map(cual => () => crearSatelite(cual))]) {
+      const objeto = hacer()
+      await compilar(objeto)
+      if (objeto === modelo) continue
+      objeto.position.set(0, 0, 0)
+      escena.add(objeto)
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+      if (objeto !== modelo) escena.remove(objeto)
+    }
+  }
+  precalentar().catch(console.warn)
+
   let bajada = null, mouse = null, apuntado = -1
   canvas.addEventListener('pointerdown', e => { bajada = e.isPrimary ? [e.clientX, e.clientY] : null; mouse = null })
   canvas.addEventListener('pointerup', e => {
@@ -368,6 +394,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     },
 
     dibujar(mezcla, direccionSol, minutosDelCamino) {
+      if (pintor.getContext().isContextLost()) return
       comunes.mezcla.value = mezcla
       sol.value.set(...direccionSol)
       astro.position.copy(sol.value).multiplyScalar(45)
@@ -466,9 +493,7 @@ export function crearMundo(canvas, cantidad, { chico = false, quieto = false } =
     trazarCamino({ indice, puntos: recorrido, desde }) {
       if (indice !== seguido) return
       camino.geometry.dispose()
-      camino.geometry = new THREE.BufferGeometry()
-      camino.geometry.setAttribute('position', new THREE.BufferAttribute(recorrido, 3))
-      camino.geometry.setAttribute('minuto', new THREE.BufferAttribute(new Float32Array(desde), 1))
+      camino.geometry = recorrer(recorrido, desde)
       camino.visible = true
     },
     volarA(lat, lon, distancia) {

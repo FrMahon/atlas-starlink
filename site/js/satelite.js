@@ -364,6 +364,7 @@ const RECETAS = {
   celular: () => crearV2({ ...V2, celular: true }),
   v3: () => crearV2({ x: 3.4, z: 7, alto: .3, brazo: 3.7, ala: { ancho: 3.5, largo: 24.6, tramos: 24 }, platos: 4, laseres: 6, vigas: true }),
 }
+export const MODELOS = Object.keys(RECETAS)
 const hechos = {} // cada modelo se arma una sola vez
 
 /** modelo: lo que da cualModelo; si no se sabe, un V2. userData: radio y largo del cuerpo en la escena, y mirarAlSol(hacia dónde está el sol, en los ejes del satélite). */

@@ -77,15 +77,21 @@ const FRAGMENTO_AIRE = /* glsl */ `
     #include <colorspace_fragment>
   }`
 
-export function crearTierra(sol, { chico, anisotropia }) {
+export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
   const grupo = new THREE.Group()
-  const cargador = new THREE.TextureLoader()
+  // las fotos se descomprimen aparte: hacerlo al dibujar trababa la imagen
+  const cargador = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
   const preparar = (t, color = true) => {
     if (color) t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = anisotropia
     return t
   }
-  const entera = nombre => preparar(cargador.load(`img/${nombre}-${chico ? 'chica' : 'grande'}.webp`))
+  const poner = (textura, imagen) => Object.assign(textura, { image: imagen, needsUpdate: true })
+  const entera = nombre => {
+    const textura = preparar(new THREE.Texture())
+    cargador.load(`img/${nombre}-${chico ? 'chica' : 'grande'}.webp`, imagen => poner(textura, imagen), undefined, console.warn)
+    return textura
+  }
   const comunes = { sol, nubes: { value: null }, hayNubes: { value: 0 }, detalle: { value: 0 } }
 
   grupo.add(new THREE.Mesh(
@@ -108,14 +114,16 @@ export function crearTierra(sol, { chico, anisotropia }) {
   ))
 
   // si las nubes de ayer no están, la Tierra se ve despejada
-  cargador.load('datos/nubes.webp', t => {
-    t.wrapS = THREE.RepeatWrapping
-    comunes.nubes.value = preparar(t, false)
+  cargador.load('datos/nubes.webp', imagen => {
+    const nubes = poner(preparar(new THREE.Texture(), false), imagen)
+    nubes.wrapS = THREE.RepeatWrapping
+    comunes.nubes.value = nubes
     comunes.hayNubes.value = 1
   }, undefined, () => {})
 
   // ---- mosaicos
   const mosaicos = new Map(), maximo = chico ? 14 : 44 // cada uno ocupa unos 14 MB en la placa
+  const porSubir = [] // van a la placa de a uno por cuadro
   let cargando = 0
   const centros = []
   for (let fila = 0; fila < FILAS; fila++) {
@@ -134,20 +142,27 @@ export function crearTierra(sol, { chico, anisotropia }) {
     mosaicos.set(clave, mosaico)
     cargando++
     try {
-      const [dia, noche] = await Promise.all(['dia', 'noche'].map(n => cargador.loadAsync(`img/mosaicos/${n}-${columna}-${fila}.webp`)))
-      mosaico.malla = new THREE.Mesh(
+      const imagenes = await Promise.all(['dia', 'noche'].map(n => cargador.loadAsync(`img/mosaicos/${n}-${columna}-${fila}.webp`)))
+      const [dia, noche] = await Promise.all(imagenes.map(imagen => new Promise(lista => {
+        const textura = poner(preparar(new THREE.Texture()), imagen)
+        porSubir.push(() => { subir(textura); imagen.close(); lista(textura) })
+      })))
+      const malla = new THREE.Mesh(
         new THREE.SphereGeometry(1, 28, 28, columna / COLUMNAS * 2 * Math.PI, 2 * Math.PI / COLUMNAS, fila / FILAS * Math.PI, Math.PI / FILAS),
         new THREE.ShaderMaterial({
           vertexShader: VERTICE, fragmentShader: FRAGMENTO, transparent: true,
           uniforms: {
-            ...comunes, dia: { value: preparar(dia) }, noche: { value: preparar(noche) }, aparece: { value: 0 },
+            ...comunes, dia: { value: dia }, noche: { value: noche }, aparece: { value: 0 },
             zona: { value: new THREE.Vector4(columna / COLUMNAS, 1 - (fila + 1) / FILAS, 1 / COLUMNAS, 1 / FILAS) },
             recorteDia: { value: recorte(LADO.dia) }, recorteNoche: { value: recorte(LADO.noche) },
           },
         }),
       )
-      mosaico.malla.renderOrder = -1 // antes que satélites y estelas
-      grupo.add(mosaico.malla)
+      malla.renderOrder = -1 // antes que satélites y estelas
+      await compilar(malla)
+      if (mosaicos.get(clave) !== mosaico) return soltar(malla) // la placa se reinició mientras se armaba
+      mosaico.malla = malla
+      grupo.add(malla)
     } catch {
       // sin este mosaico se sigue viendo la imagen entera; se reintenta más tarde
       setTimeout(() => mosaicos.delete(clave), 15_000)
@@ -156,25 +171,30 @@ export function crearTierra(sol, { chico, anisotropia }) {
     }
   }
 
-  function descartar(clave, { malla }) {
+  function soltar(malla) {
     grupo.remove(malla)
     malla.geometry.dispose()
     malla.material.uniforms.dia.value.dispose()
     malla.material.uniforms.noche.value.dispose()
     malla.material.dispose()
-    mosaicos.delete(clave)
   }
 
   return {
     grupo,
+    /** Saca todos los mosaicos: los que hagan falta se vuelven a pedir. */
+    olvidar() {
+      for (const { malla } of mosaicos.values()) if (malla) soltar(malla)
+      mosaicos.clear()
+    },
     /** Trae los mosaicos que hacen falta desde donde está la cámara. */
     acercar(camara) {
+      porSubir.shift()?.()
       const distancia = camara.length()
       comunes.detalle.value = THREE.MathUtils.clamp((2 - distancia) / .7, 0, 1)
       for (const { malla } of mosaicos.values()) {
         if (malla) malla.material.uniforms.aparece.value = Math.min(malla.material.uniforms.aparece.value + .05, 1)
       }
-      for (const [clave, mosaico] of mosaicos) if (mosaico.malla && performance.now() - mosaico.usado > SIN_USAR_MS) descartar(clave, mosaico)
+      for (const [clave, mosaico] of mosaicos) if (mosaico.malla && performance.now() - mosaico.usado > SIN_USAR_MS) { soltar(mosaico.malla); mosaicos.delete(clave) }
       if (distancia > 2.7) return
       const direccion = camara.clone().normalize()
       const horizonte = Math.acos(1 / distancia) + .16

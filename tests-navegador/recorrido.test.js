@@ -38,11 +38,12 @@ before(async () => {
 })
 after(async () => { await navegador?.close(); servidor.close() })
 
-async function abrir(ruta = '', opciones = {}) {
+async function abrir(ruta = '', opciones = {}, antes = () => {}) {
   const contexto = await navegador.newContext({ viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce', ...opciones })
   const pagina = await contexto.newPage(), errores = [], pedidos = []
   pagina.on('pageerror', e => errores.push(String(e)))
   pagina.on('request', p => pedidos.push(p.url()))
+  await pagina.addInitScript(antes)
   await pagina.goto(base + ruta)
   await pagina.locator('#ayuda', { hasText: 'Buscando' }).waitFor({ state: 'hidden', timeout: 60_000 })
   const dice = (selector, texto) => pagina.locator(selector, { hasText: texto }).waitFor({ state: 'attached', timeout: 30_000 }) // en pantallas chicas la historia está en el panel plegado
@@ -104,4 +105,26 @@ test('un caído muestra su historia, y un link inventado lo dice', async () => {
   const inventado = await abrir('?norad=99999999&lanzamiento=2019-074')
   await inventado.dice('#historia', 'No encontramos este satélite')
   await inventado.contexto.close()
+})
+
+test('las fotos de la Tierra entran ya descomprimidas, y los mosaicos de a uno por cuadro, para que no se trabe', async () => {
+  const { contexto, pagina, errores } = await abrir('?norad=44714&lanzamiento=2019-074', {}, () => {
+    const subidas = window.subidas = { sinDescomprimir: 0, listas: 0, juntas: 0 }
+    const original = WebGL2RenderingContext.prototype.texSubImage2D
+    let enEsteCuadro = 0
+    WebGL2RenderingContext.prototype.texSubImage2D = function (...datos) {
+      const imagen = datos.at(-1)
+      if (imagen instanceof HTMLImageElement) subidas.sinDescomprimir++
+      if (imagen instanceof ImageBitmap && imagen.width === imagen.height) { // los mosaicos son cuadrados; las fotos enteras, no
+        subidas.listas++; subidas.juntas = Math.max(subidas.juntas, ++enEsteCuadro)
+      }
+      return original.apply(this, datos)
+    }
+    requestAnimationFrame(function cuadro() { enEsteCuadro = 0; requestAnimationFrame(cuadro) })
+  })
+  await pagina.waitForFunction(() => subidas.listas + subidas.sinDescomprimir >= 8, null, { timeout: 60_000 })
+  const { sinDescomprimir, juntas } = await pagina.evaluate(() => subidas)
+  assert.deepEqual({ sinDescomprimir, juntas }, { sinDescomprimir: 0, juntas: 1 })
+  assert.deepEqual(errores, [])
+  await contexto.close()
 })
