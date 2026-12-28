@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { crearCalidad } from './calidad.js'
 import { TOPE } from './materiales.js'
 import { evitarChoques, lugar } from './orbitas.js'
-import { crearSatelite, crearSiluetas, cualSilueta, MODELOS, olvidarModelos } from './satelite.js'
+import { crearSatelite, crearSiluetas, cualSilueta, MODELOS, olvidarModelos, satelitePorPasos } from './satelite.js'
 import { crearTierra } from './tierra.js'
 
 export const ACENTO = '#00e5ff', CAYENDO = '#ff8a3d'
@@ -15,6 +15,8 @@ const glsl = color => `vec3(${new THREE.Color(color).toArray().map(v => v.toFixe
 const CERCA = .3, VECINO = .22 // a menos de CERCA (casi 2000 km) un punto se vuelve silueta, que crece hasta VECINO veces el tamaño del que se sigue
 const DE_ESTADO = { cayendo: new THREE.Color(CAYENDO), subiendo: new THREE.Color('#8fd8ff') }, COMUN = new THREE.Color('#fff')
 const RESCATE_MS = 8000 // cuánto se espera a que vuelva la placa de video
+const ESPERA_FOTOS_MS = 4000 // con la red lenta se empieza igual, con la Tierra a oscuras
+const PEDACITO_MS = 5, DE_A_MALLAS = 6 // los modelos se arman y se suben a la placa de a poco, para no trabar la imagen
 const ESTELA_LEJOS_MS = 16_000, ESTELA_CERCA_MS = 45_000 // cuánto de lo recorrido muestra cada estela
 const vec = (lat, lon) => new THREE.Vector3(...lugar(lat, lon))
 const suavizar = k => k * k * k * (k * (k * 6 - 15) + 10)
@@ -177,6 +179,7 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
   pintor.setClearColor('#03050f')
   pintor.toneMapping = THREE.ACESFilmicToneMapping
   pintor.toneMappingExposure = 1.05
+  pintor.debug.checkShaderErrors = false // preguntar si cada efecto salió bien obliga a esperar a la placa
   // Resplandece solo lo que pasa el umbral: el sol, lo elegido y las luces. La Tierra y los metales tienen un tope más abajo.
   pintor.info.autoReset = false // cada cuadro son varias pasadas: se cuentan juntas
   pintor.setEffects([new UnrealBloomPass(undefined, .32, .45, TOPE + .1)])
@@ -266,7 +269,7 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
 
   let duracionPar = 1, cercania = 0 // cercanía: 0 mirando la Tierra, 1 pegado a un satélite
   let separacion = 0, separado = false // la vista separada: 0, armado; 1, con las piezas corridas
-  let seguido = null, mirada = null, atado = null, pase = null, corrida = 0, entrada = quieto ? null : performance.now()
+  let seguido = null, mirada = null, atado = null, pase = null, corrida = 0, entrada = null
   let alTocar = () => {}, alPasar = () => {}, alTocarParte = () => {}, alPasarParte = () => {}, alPerder = () => {}
   const p = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Matrix4(), marco = new THREE.Quaternion()
 
@@ -441,19 +444,43 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
   })
   /** Dibuja todo una vez adentro de la Tierra, donde no se ve: la primera vez es lenta y así no se nota al elegir un satélite. */
   async function precalentar() {
-    await compilar(escena)
-    const marcas = new THREE.Group().add(...[camino, plomada, pie, hilo, casa].map(o => Object.assign(o.clone(), { visible: true })))
-    for (const hacer of [() => marcas, ...MODELOS.map(cual => () => crearSatelite(cual))]) {
-      const objeto = hacer()
-      await compilar(objeto)
-      if (objeto === modelo) continue
-      objeto.position.set(0, 0, 0)
-      escena.add(objeto)
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-      if (objeto !== modelo) escena.remove(objeto)
+    const cuadro = () => new Promise(requestAnimationFrame)
+    // hasta acá no se dibuja: si no, la imagen se frenaría esperando a la placa
+    const fotos = Promise.race([tierra.lista, new Promise(listo => setTimeout(listo, ESPERA_FOTOS_MS))])
+    await Promise.all([compilar(escena), fotos]).catch(console.warn)
+    aLaVista = true
+    for (let i = 0; i < 2; i++) await cuadro() // el primer dibujo es lento: la entrada arranca después
+    if (!quieto) entrada = performance.now()
+    const muestra = new THREE.Group()
+    const mostrar = async (...objetos) => {
+      muestra.add(...objetos)
+      await compilar(muestra) // recién después entra a la escena
+      escena.add(muestra)
+      for (let i = 0; i < 2; i++) await cuadro()
+      escena.remove(muestra)
+      muestra.clear()
+    }
+    await mostrar(...[camino, plomada, pie, hilo, casa].map(o => Object.assign(o.clone(), { visible: true })))
+    for (const cual of MODELOS) {
+      const pasos = satelitePorPasos(cual)
+      let paso
+      do {
+        const hasta = performance.now() + PEDACITO_MS
+        do paso = pasos.next(); while (!paso.done && performance.now() < hasta)
+        await cuadro()
+        if (fin.signal.aborted) return
+      } while (!paso.done)
+      // van copias que comparten forma y material: el modelo de verdad puede estar en uso
+      const mallas = []
+      paso.value.traverse(o => { if (o.isMesh) mallas.push(Object.assign(new THREE.Mesh(o.geometry, o.userData.material), { castShadow: true, receiveShadow: true })) })
+      muestra.scale.copy(paso.value.scale)
+      while (mallas.length) {
+        await mostrar(...mallas.splice(0, DE_A_MALLAS))
+        if (fin.signal.aborted) return
+      }
     }
   }
-  let preparado = false // mientras se prepara todo hay trabas, y no por falta de placa
+  let aLaVista = false, preparado = false // mientras se prepara todo hay trabas, y no por falta de placa
   precalentar().catch(console.warn).finally(() => { preparado = true })
 
   let bajada = null, mouse = null, apuntado = -1
@@ -563,7 +590,7 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
     },
 
     dibujar(mezcla, direccionSol, minutosDelCamino) {
-      if (context.isContextLost()) return
+      if (!aLaVista || context.isContextLost()) return
       if (preparado) calidad.medir(performance.now() - ultimo)
       afinar()
       pintor.info.reset()
@@ -592,7 +619,6 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
     },
 
     seguir(i, tipo) {
-      empezarPase(2400)
       mirada = null
       giroCercano.target.set(0, 0, 0)
       this.marcarParte(null)
@@ -600,7 +626,11 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
       modelo = crearSatelite(tipo)
       separado = false
       separarHasta(0) // cada modelo se arma una vez: pudo quedar separado
+      const nuevo = modelo
+      nuevo.visible = false // si todavía no se compiló, aparece durante el viaje en vez de frenarlo
+      compilar(nuevo).catch(console.warn).finally(() => { nuevo.visible = true })
       escena.add(modelo)
+      empezarPase(2400) // después de armarlo: si no, el viaje arrancaría salteado
       cercana.position.copy(DESDE).multiplyScalar(modelo.userData.radio * 2.5 + .008)
       giroCercano.minDistance = distanciaMinima()
       const { camera: ojo } = luzSol.shadow, { radio } = modelo.userData

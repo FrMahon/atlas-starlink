@@ -178,6 +178,28 @@ test('las fotos de la Tierra entran ya descomprimidas, y los mosaicos de a uno p
   await contexto.close()
 })
 
+const anotarDibujos = () => {
+  const orden = window.orden = [], P = WebGL2RenderingContext.prototype, { texSubImage2D, drawArrays } = P
+  P.texSubImage2D = function (...datos) { if (datos.at(-1) instanceof ImageBitmap && datos.at(-1).width === 2 * datos.at(-1).height) orden.push('foto'); return texSubImage2D.apply(this, datos) }
+  P.drawArrays = function (...datos) { if (datos[0] === this.POINTS && orden.at(-1) !== 'flota') orden.push('flota'); return drawArrays.apply(this, datos) }
+}
+
+test('no se dibuja nada hasta tener las fotos de la Tierra, para que la entrada no se trabe', async () => {
+  const { contexto, pagina, errores } = await abrir('', {}, anotarDibujos)
+  await pagina.waitForFunction(() => orden.includes('flota'), null, { timeout: 60_000 })
+  const orden = await pagina.evaluate(() => window.orden)
+  assert.ok(orden.indexOf('flota') >= 3, orden.join(' ')) // día, noche y resplandor; las nubes pueden venir después
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('si la foto de la Tierra no llega nunca, los satélites se ven igual', async () => {
+  const { contexto, pagina, errores } = await abrir('', {}, anotarDibujos, pagina => pagina.route('**/img/dia-*.webp', () => {}))
+  await pagina.waitForFunction(() => orden.includes('flota'), null, { timeout: 60_000 })
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
 test('si la placa de video se reinicia, la Tierra vuelve a pedir sus fotos', async () => {
   const { contexto, pagina, errores, pedidos } = await abrir('?norad=44714&lanzamiento=2019-074', {}, () => {
     window.abiertas = new Set()

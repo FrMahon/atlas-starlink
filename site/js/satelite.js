@@ -97,7 +97,7 @@ function taller(parte, pieza) {
       const curva = new THREE.CatmullRomCurve3(puntos.map(p => new THREE.Vector3(...p)))
       poner(new THREE.TubeGeometry(curva, puntos.length * 4, grosor, 5), material, undefined, undefined, padre)
     },
-    terminar() {
+    * terminar() {
       const grupo = new THREE.Group()
       for (const { sueltas, desvios, material, ...datos } of grupos.values()) {
         const geometria = mergeGeometries(sueltas)
@@ -108,6 +108,7 @@ function taller(parte, pieza) {
         malla.castShadow = malla.receiveShadow = true
         grupo.add(malla)
         for (const suelta of sueltas) suelta.dispose()
+        yield
       }
       return grupo
     },
@@ -291,7 +292,7 @@ function placa(ancho, fondo, alto, corte) {
 }
 
 /** Ala: tramos unidos por bisagras. Crece hacia +y y las celdas miran a +z. */
-function ala({ ancho, largo, tramos, celda, bisagra, raiz }) {
+function* ala({ ancho, largo, tramos, celda, bisagra, raiz }) {
   const t = taller('panel', 'marco'), { poner, cable, piezaDe } = t, alto = largo / tramos
   const corrida = (i, z) => [0, .8 + i * alto * .16, z] // separado, los tramos se abren y las capas se despegan
   for (let i = 0; i < tramos; i++) {
@@ -307,6 +308,7 @@ function ala({ ancho, largo, tramos, celda, bisagra, raiz }) {
       }
       for (const d of [-.25, .25]) poner(caja(.05, alto, .04), m.marcoOscuro, [d * ancho, (i + .5) * alto, -.03]) // largueros de atrás
     }, corrida(i, 0))
+    yield
   }
   for (let i = 1; i < tramos; i++) piezaDe('bisagra', () => {
     poner(caja(ancho, .022, .036), bisagra, [0, i * alto, 0])
@@ -323,17 +325,20 @@ function ala({ ancho, largo, tramos, celda, bisagra, raiz }) {
       cable([[s * ancho * .12, .05, -.07], [s * ancho * .1, -.02, -.08], [s * ancho * .06, -.06, -.04]], .01)
     }
   }, [0, .7, -.6])
-  return t.terminar()
+  yield
+  return yield* t.terminar()
 }
 
 // ---- cada modelo
+// Son generadores: en cada yield se puede dejar para el cuadro que viene, así armarlos no traba la imagen.
 /** V1 y V1.5: cuerpo con muescas y una sola ala parada sobre su lado largo, como una aleta. */
-function crearV1(conLaser) {
+function* crearV1(conLaser) {
   const t = taller('cuerpo', 'estructura'), { poner, barra, cable, de, piezaDe } = t, ALTO = .16
   const borde = [[-.92, -.7], [1.08, -.7], [1.08, -.55], [1.32, -.55], [1.38, .48], [1.12, .55], [.92, .7], [.28, .7], [.2, .56], [-.2, .56], [-.28, .7], [-.95, .7], [-1.38, .53], [-1.24, -.36], [-1.12, -.44]]
   // la figura se dibuja en x, z y se acuesta: por eso z cambia de signo
   const forma = new THREE.Shape(borde.map(([x, z]) => new THREE.Vector2(x, -z)))
   poner(new THREE.ExtrudeGeometry(forma, { depth: ALTO, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }).rotateX(-Math.PI / 2), m.chapa, [0, -ALTO / 2, 0])
+  yield
   const y = ALTO / 2 + .014
   piezaDe('cubierta', () => { // las tapas claras de arriba
     for (const [x, z, w, f] of [[-.82, .3, .56, .5], [-.62, -.27, .6, .46], [-.1, .1, .44, .62], [.92, -.05, .5, .72]]) poner(placa(w, f, .02, .07), m.tapa, [x, y + .012, z])
@@ -341,6 +346,7 @@ function crearV1(conLaser) {
   piezaDe('equipo', () => poner(caja(.34, .05, .34), m.grafito, [.42, y + .03, -.25]), [0, .8, 0])
   piezaDe('aislante', () => poner(manta(.24, .06, .16), m.mantaOro, [.76, y + .03, -.53]), [0, .8, 0])
   for (const [x, z, w] of [[-.61, .725, .6], [.6, .725, .56], [.08, -.725, 1.9]]) piezaDe('aislante', () => poner(manta(w, ALTO * .9, .035), m.mantaPlata, [x, 0, z]), [0, 0, Math.sign(z) * .3])
+  yield
   piezaDe('conector', () => {
     cable([[.42, y + .04, -.08], [.3, y + .03, .02], [.28, y + .03, .3], [.12, y + .025, .5], [0, y, .57]], .009)
     cable([[.46, y + .04, -.08], [.44, y + .03, .1], [.45, y + .03, .4], [.56, y + .025, .55], [.6, y, .69]], .009, m.negro)
@@ -349,10 +355,13 @@ function crearV1(conLaser) {
   }, [0, .65, 0])
   sensor(t, [-1.1, y + .02, .5], [0, .5, 0])
   sensor(t, [1.2, y + .02, .4], [0, .5, 0])
+  yield
   // abajo, las antenas que hablan con las casas
   de('antena', () => { for (const [x, z] of [[-.88, .1], [-.28, .1], [.32, .1], [.92, .05]]) antena(t, .55, .78, .03, .08, [x, -y - .02, z]) }, [0, -.3, 0])
+  yield
   // lado de atrás: las cuatro ruedas que lo orientan
   de('rueda', () => { for (let i = 0; i < 4; i++) rueda(t, [.24 + i * .2, .02, -.82], [Math.PI / 2 - .5, 0, (i - 1.5) * .3], i % 3 ? m.aluminio : m.blanco) }, [0, 0, -.6])
+  yield
   // lado de adelante: motor, láseres y los cilindros de cobre; atrás, los tanques del gas
   de('motor', () => motor(t, [0, 0, .66], Math.PI / 2), [0, 0, .7])
   de('motor', () => piezaDe('tanque', () => {
@@ -362,10 +371,12 @@ function crearV1(conLaser) {
       for (const s of [-1, 1]) poner(new THREE.SphereGeometry(.055, 16, 12), m.aluminio, [-.36 + s * .3, dy, -.79 + dz])
     }
   }), [0, 0, -.5])
+  yield
   if (conLaser) {
     de('laser', () => laser(t, [.52, .02, .84], Math.PI / 2 - .2, .8), [.1, 0, .8])
     de('laser', () => laser(t, [1.32, .04, -.72], -.5, .8), [.5, 0, -.5])
     de('laser', () => laser(t, [-1.46, .02, .28], Math.PI, .8), [-1.5, 0, 0])
+    yield
   }
   de('cobre', () => {
     for (const x of [-.62, .98]) {
@@ -377,13 +388,16 @@ function crearV1(conLaser) {
     }
   }, [0, 0, .3])
   for (const s of [-1, 1]) de('rastreador', () => rastreador(t, [s < 0 ? -1.36 : 1.44, .06, s < 0 ? -.2 : -.3], 0, -s * 1.1, m.aluminio), [s * .5, .3, 0])
+  yield
   // en las puntas, los platos que hablan con las estaciones
   de('plato', () => plato(t, [-1.18, .02, -.42], Math.PI + .5, .25), [-.7, 0, -.4])
   de('plato', () => plato(t, [1.36, .02, .2], -.1, .25), [.9, 0, 0])
+  yield
   de('plato', () => plato(t, [-1.1, 0, .64], Math.PI - .7, .2, m.negro), [-.6, 0, .5])
   de('plato', () => plato(t, [1.1, 0, .6], .8, .2, m.negro), [.6, 0, .6])
+  yield
 
-  const cuerpo = t.terminar(), aleta = ala({ ancho: 2.8, largo: 8.1, tramos: 12, celda: m.celdasV1, bisagra: m.marcoOscuro, raiz: m.grafito })
+  const cuerpo = yield* t.terminar(), aleta = yield* ala({ ancho: 2.8, largo: 8.1, tramos: 12, celda: m.celdasV1, bisagra: m.marcoOscuro, raiz: m.grafito })
   aleta.position.set(.05, .16, -.66)
   cuerpo.add(aleta)
   const satelite = new THREE.Group()
@@ -422,7 +436,7 @@ function interior(t, X, Z) {
 }
 
 /** V2 Mini y V3: cuerpo chato y dos alas que giran, separadas del cuerpo por brazos. En el V3, dos vigas cruzan el lomo. */
-function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres, celular, vigas }) {
+function* crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres, celular, vigas }) {
   const t = taller('cuerpo', 'estructura'), { poner, barra, cable, de, piezaDe, guardado } = t, y = ALTO / 2
   // una bandeja con costillas; la tapa se levanta en la vista separada
   poner(caja(X - .06, .02, Z - .06), m.negro, [0, -y + .01, 0])
@@ -432,6 +446,7 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
   }
   guardado(() => { for (const z of [-.34, -.14, .06, .34]) poner(caja(X - .1, ALTO * .4, .02), m.aluminio, [0, -y * .55, z * Z]) })
   piezaDe('cubierta', () => poner(caja(X - .06, .02, Z - .06), m.negro, [0, y - .01, 0]), [0, 2.4, 0]) // alto, para que la cámara entre por debajo a mirar lo de adentro
+  yield
   // arriba: dos columnas de película espejada, con el lomo de equipos al medio
   const lomo = X * (vigas ? .09 : .15), w = (X - lomo) / 2 - .1, filas = vigas ? 3 : 4, columnas = vigas ? 1 : 2
   for (const lado of [-1, 1]) {
@@ -447,6 +462,7 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
     piezaDe('aislante', () => { for (const s of [-1, 1]) poner(manta(X * .44, ALTO * .72, .05), m.mantaPlata, [s * X * .24, 0, lado * (Z / 2 + .015)]) }, [0, 0, lado * .35])
     sensor(t, [lado * (X / 2 - .1), y + .05, lado * (Z / 2 - .12)], [0, 3, 0])
     piezaDe('traba', () => { for (const z of [-1, 1]) poner(tubo(.075, .085, .1, 24), m.aluminio, [lado * X * .36, y + .05, z * Z * .33]) }, [0, 3, 0]) // de acá se traban unos con otros en el cohete
+    yield
   }
   if (vigas) piezaDe('estructura', () => {
     poner(caja(lomo, .16, Z), m.grafito, [0, y + .05, 0])
@@ -468,30 +484,35 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
       }
     }, [0, 2.85, 0])
   }
+  yield
   interior(t, X, Z)
+  yield
   // abajo: las antenas para las casas
   const ancho = X / 2 - .1, cuantas = Math.max(2, Math.round(Z * .78 / ancho))
   for (let j = 0; j < cuantas; j++) {
     const z = -Z * .41 + (j + .5) * Z * .82 / cuantas + .1, sola = j === cuantas - 1 // cinco en total en el V2: la última va al medio
     de('antena', () => { for (const lado of sola ? [0] : [-1, 1]) antena(t, ancho - .04, Z * .82 / cuantas - .06, .05, .09, [lado * (ancho / 2 + .02), -y - .03, z]) }, [0, -.4, 0])
+    yield
   }
   poner(caja(X * .7, .06, Z * .08), m.grafito, [0, -y - .03, -Z * .44])
 
   // los platos: en las esquinas el V2, a los costados el V3; en los lados cortos, láseres, rastreadores y motores
   const esquinas = [[-1, -1], [1, 1], [1, -1], [-1, 1]].slice(0, platos)
-  for (const [sx, sz] of esquinas) de('plato', () => {
+  for (const [sx, sz] of esquinas) { yield; de('plato', () => {
     if (vigas) {
       piezaDe('soporte', () => barra([sx * X / 2, 0, sz * Z * .36], [sx * (X / 2 + .7), 0, sz * Z * .36], .04, m.grafito))
       plato(t, [sx * (X / 2 + .7), 0, sz * Z * .36], sx < 0 ? Math.PI : 0, .5)
     } else plato(t, [sx * (X / 2 - .16), -.02, sz * (Z / 2 + .06)], Math.atan2(sz * 1.1, sx), .33, undefined, celular)
-  }, [sx * .6, 0, sz * .8])
+  }, [sx * .6, 0, sz * .8]) }
   for (let i = 0; i < laseres; i++) {
     const sz = i % 2 ? 1 : -1, dx = (Math.floor(i / 2) - (Math.ceil(laseres / 2) - 1) / 2) * .62
     de('laser', () => laser(t, [dx, .02, sz * (Z / 2 + .16)], sz * Math.PI / 2, 1.05), [0, 0, sz * .9])
+    yield
   }
   if (!vigas) for (const s of [-1, 1]) de('rastreador', () => rastreador(t, [s * X * .2, y + .04, -Z / 2 - .05], -.7, -s * .5), [0, .5, -.6]) // del V3 no se sabe
   for (const s of [-1, 1]) de('motor', () => motor(t, [s * .21 + X * (vigas ? .37 : .27), 0, Z / 2 + .1], Math.PI / 2), [s * .15, 0, .8])
   de('motor', () => piezaDe('tanque', () => { for (const s of [-1, 1]) poner(tubo(.06, .06, X * .24), m.aluminio, [s * X * .2, -y * .3, Z / 2 + .07], [0, 0, Math.PI / 2]) }), [0, 0, .5])
+  yield
 
   if (celular) de('celular', () => { // la antena enorme que habla directo con los teléfonos: 2,7 por 2,3 metros
     const desde = Z / 2 + .75, z = desde + 1.15
@@ -524,9 +545,10 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
     } }, [0, .75, 0])
     piezaDe('conector', () => { for (const s of [-1, 1]) cable([[s * .05, y + .06, Z / 2 - .3], [s * .07, y + .08, Z / 2 + .4], [s * .06, y + .07, desde], [s * .3, y + .03, desde + .4]], .012, s < 0 ? m.negro : m.cable) }, [0, .85, 0])
   }, [0, 0, 1.6])
+  yield
 
   const satelite = new THREE.Group(), ejes = []
-  satelite.add(t.terminar())
+  satelite.add(yield* t.terminar())
   for (const lado of [-1, 1]) {
     // brazos: salen juntos del medio del cuerpo y se abren hasta la raíz del ala
     const b = taller('brazo', 'actuador'), ancla = medidas.ancho
@@ -550,7 +572,8 @@ function crearV2({ x: X, z: Z, alto: ALTO, brazo, ala: medidas, platos, laseres,
         b.piezaDe('conector', () => b.cable([[.1, .05, .07], [brazo * .25, .045, ancla * .11], [brazo * .5, .07, ancla * .2], [brazo * .75, .045, ancla * .222], [brazo, .05, ancla * .24]].map(([x, y, z]) => [lado * x, y, s * z]), .009), [lado * .3, .45, 0])
       }
     }, [lado * .4, 0, 0])
-    const eje = b.terminar(), hoja = ala({ ...medidas, celda: m.celdasV2, bisagra: m.claro, raiz: m.claro })
+    yield
+    const eje = yield* b.terminar(), hoja = yield* ala({ ...medidas, celda: m.celdasV2, bisagra: m.claro, raiz: m.claro })
     // el ala crece hacia el costado; sus celdas quedan mirando a +y
     hoja.setRotationFromMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, lado), new THREE.Vector3(lado, 0, 0), new THREE.Vector3(0, 1, 0)))
     hoja.position.x = lado * brazo
@@ -579,10 +602,19 @@ let hechos = {} // cada modelo se arma una sola vez
 /** modelo: lo que da cualModelo; si no se sabe, un V2. userData: radio y largo del cuerpo en la escena, y mirarAlSol(hacia dónde está el sol, en los ejes del satélite).
  * Cada malla: parte, pieza y sourceStatus (official, filing o undisclosed), que es lo que muestra la ficha. */
 export function crearSatelite(modelo) {
+  const pasos = satelitePorPasos(modelo)
+  let paso
+  do paso = pasos.next(); while (!paso.done)
+  return paso.value
+}
+/** Lo mismo, de a pasos cortos. Si en el medio alguien lo pidió entero, vale ese. */
+export function* satelitePorPasos(modelo) {
   const cual = modelo in RECETAS ? modelo : 'v2'
   if (!hechos[cual]) {
     m ??= crearMateriales()
-    const { satelite, radio, centro, largo, mirarAlSol } = RECETAS[cual]()
+    yield
+    const { satelite, radio, centro, largo, mirarAlSol } = yield* RECETAS[cual]()
+    if (hechos[cual]) return hechos[cual]
     satelite.scale.setScalar(METRO)
     satelite.userData = { radio: radio * METRO, centro: centro * METRO, largo: largo * METRO, mirarAlSol }
     satelite.traverse(({ isMesh, userData }) => { if (isMesh) userData.sourceStatus = estadoDe(userData.parte, userData.pieza, cual) })

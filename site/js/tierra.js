@@ -120,21 +120,24 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
     }),
   ))
 
-  /** Las fotos de la Tierra entera. Ya en la placa se sueltan: descomprimidas ocupan 110 MB. */
+  /** Las fotos de la Tierra entera. Ya en la placa se sueltan: descomprimidas ocupan 110 MB. Avisa cuando está todo menos las nubes, que pesan y pueden entrar después. */
   function traerEnteras() {
-    for (const [uniforme, archivo, gris, alLlegar, alFallar] of [
+    const pedidas = [
       [dia, `img/dia-${medida}.webp`, false], [noche, `img/noche-${medida}.webp`, true], [comunes.resplandor, 'img/resplandor.webp', true],
       // si las nubes de ayer no están, la Tierra se ve despejada
       [comunes.nubes, 'datos/nubes.webp', true, nubes => { nubes.wrapS = THREE.RepeatWrapping; comunes.hayNubes.value = 1 }, () => {}],
-    ]) {
+    ].map(([uniforme, archivo, gris, alLlegar, alFallar]) => {
       uniforme.value = null
-      cargador.load(archivo, imagen => {
-        uniforme.value = Object.assign(crear(gris, imagen), { onUpdate: () => imagen.close() })
-        alLlegar?.(uniforme.value)
-      }, undefined, alFallar ?? console.warn)
-    }
+      return cargador.loadAsync(archivo).then(imagen => {
+        const textura = Object.assign(crear(gris, imagen), { onUpdate: () => imagen.close() })
+        subir(textura)
+        uniforme.value = textura
+        alLlegar?.(textura)
+      }).catch(alFallar ?? console.warn)
+    })
+    return Promise.all(pedidas.slice(0, 3))
   }
-  traerEnteras()
+  const lista = traerEnteras()
 
   // ---- mosaicos
   const mosaicos = new Map(), maximo = chico ? 14 : 32 // cada uno ocupa unos 12 MB en la placa; con más solo se afina el borde, que se ve de canto
@@ -192,7 +195,7 @@ export function crearTierra(sol, { chico, anisotropia, subir, compilar }) {
   }
 
   return {
-    grupo,
+    grupo, lista,
     /** La placa se reinició y perdió las fotos: se vuelven a pedir todas. */
     olvidar() {
       for (const { malla } of mosaicos.values()) if (malla) soltar(malla)

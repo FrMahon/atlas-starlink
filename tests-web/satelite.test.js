@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ESTADOS, estadoDe, explicar, nombrePieza, ORDEN } from '../site/js/partes.js'
-import { crearSatelite, cualModelo, MODELOS, nombreModelo } from '../site/js/satelite.js'
+import { crearSatelite, cualModelo, MODELOS, nombreModelo, olvidarModelos, satelitePorPasos } from '../site/js/satelite.js'
 
 // las texturas se dibujan en un lienzo del navegador: acá alcanza con uno que no haga nada
 const pincel = new Proxy({}, { get: () => () => pincel, set: () => true })
@@ -97,5 +97,27 @@ test('los modelos no pasan el presupuesto de triángulos ni tienen puntos rotos'
       for (const { array } of [position, normal, uv]) assert.ok(array.every(Number.isFinite), `${modelo}: ${o.userData.parte}`)
     })
     assert.ok(triangulos < 60_000, `${modelo}: ${triangulos}`)
+  }
+})
+
+test('armado de a pasos queda igual que de una, y si alguien lo pidió en el medio vale ese', () => {
+  const resumen = satelite => { const todas = []; satelite.traverse(o => { if (o.isMesh) todas.push([o.userData.parte, o.userData.pieza, o.userData.sourceStatus, o.geometry.attributes.position.count]) }); return todas }
+  for (const modelo of MODELOS) {
+    olvidarModelos()
+    const entero = resumen(crearSatelite(modelo))
+    olvidarModelos()
+    const pasos = satelitePorPasos(modelo)
+    let cuantos = 0, paso
+    while (!(paso = pasos.next()).done) cuantos++
+    assert.ok(cuantos > 10, `${modelo}: ${cuantos} pasos`)
+    assert.deepEqual(resumen(paso.value), entero)
+    assert.equal(crearSatelite(modelo), paso.value)
+
+    olvidarModelos()
+    const interrumpido = satelitePorPasos(modelo)
+    for (let i = 0; i < 5; i++) interrumpido.next()
+    const pedido = crearSatelite(modelo)
+    while (!(paso = interrumpido.next()).done);
+    assert.equal(paso.value, pedido)
   }
 })
