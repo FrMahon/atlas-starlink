@@ -3,7 +3,6 @@
 > **Nota del 2026-12-28:** el proyecto pasó a llamarse **Atlas Starlink** y es solo de visualización: ya no se adoptan
 > satélites ni se les pone nombre. Este documento queda como se escribió.
 
-
 **Goal:** Una página con un mundo 3D donde cada persona adopta el Starlink que tiene más cerca y sigue su vida, alimentada por un pipeline diario.
 
 **Architecture:** Dagster corre una vez por día en GitHub Actions, guarda las respuestas crudas, arma con DuckDB una foto diaria y un historial, controla la calidad y escribe JSON estáticos. La página los lee y calcula las posiciones en vivo en un Web Worker; Three.js dibuja. El historial vive en la rama `datos`.

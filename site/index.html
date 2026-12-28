@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atlas Starlink</title>
-<meta name="description" content="Encontrá el satélite Starlink que te está pasando más cerca, ponele nombre y seguí su vida.">
+<meta name="description" content="Los satélites Starlink en vivo, en un mundo 3D. Encontrá el que te está pasando más cerca y seguí su vida.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#03050f">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Atlas Starlink">
-<meta property="og:description" content="Encontrá el que te está pasando más cerca, ponele nombre y seguí su vida.">
+<meta property="og:description" content="Los satélites en vivo, en un mundo 3D. Encontrá el que te está pasando más cerca y seguí su vida.">
 <meta property="og:url" content="https://frmahon.github.io/atlas-starlink/">
 <meta property="og:image" content="https://frmahon.github.io/atlas-starlink/img/compartir.jpg">
 <meta property="og:image:alt" content="Un satélite Starlink con sus paneles abiertos, sobre el mar">
@@ -31,8 +31,7 @@
   <p id="ayuda" role="status">Buscando los satélites…</p>
   <p id="aviso" hidden></p>
   <div id="entrada" hidden>
-    <button type="button" id="mio" hidden></button>
-    <button type="button" id="ubicarme">Adoptar el que pasa más cerca mío</button>
+    <button type="button" id="ubicarme">Ver el que pasa más cerca mío</button>
     <form id="buscador">
       <label for="donde">O escribí tu ciudad, o el número de un Starlink</label>
       <span><input id="donde" list="ciudades" autocomplete="off" enterkeyhint="search"><button>Buscar</button></span>
@@ -72,13 +71,8 @@
     <button type="button" id="otra-parte">Ver otra parte</button>
     <button type="button" id="cerrar-parte">Listo</button>
   </div>
-  <form id="bautizar" hidden>
-    <label for="apodo">¿Cómo se va a llamar?</label>
-    <span><input id="apodo" maxlength="60" autocomplete="off" required><button>Listo</button></span>
-  </form>
   <p id="respuesta" role="status"></p>
   <div class="acciones">
-    <button type="button" id="adoptar"></button>
     <button type="button" id="compartir">Compartir</button>
     <button type="button" id="partes" class="del-mundo">Sus partes</button>
     <button type="button" id="hermanos" class="del-mundo">Sus hermanos</button>

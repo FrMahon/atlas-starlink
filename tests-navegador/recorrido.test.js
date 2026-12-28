@@ -51,15 +51,13 @@ async function abrir(ruta = '', opciones = {}, antes = () => {}, preparar = () =
   return { contexto, pagina, errores, pedidos, dice }
 }
 
-test('buscar una ciudad, ponerle nombre, compartirlo y volver a verlo', async () => {
+test('buscar una ciudad, ver el más cercano, compartirlo y abrir el link', async () => {
   const { contexto, pagina, errores, dice } = await abrir()
   await pagina.fill('#donde', 'bahia blanca')
   await pagina.press('#donde', 'Enter')
   await dice('#historia', 'de Bahía Blanca. Salió el 11 de noviembre de 2019')
-  await pagina.fill('#apodo', '<b>Pepe</b>')
-  await pagina.press('#apodo', 'Enter')
-  assert.equal(await pagina.textContent('#nombre'), '<b>Pepe</b>')
-  assert.equal(await pagina.locator('#nombre b').count(), 0)
+  const nombre = await pagina.textContent('#nombre')
+  assert.match(nombre, /^STARLINK-\d+$/)
   await pagina.evaluate(() => { navigator.clipboard.writeText = async texto => { window.copiado = texto } })
   await pagina.click('#compartir')
   await dice('#respuesta', 'Link copiado')
@@ -67,12 +65,12 @@ test('buscar una ciudad, ponerle nombre, compartirlo y volver a verlo', async ()
   await pagina.click('#cielo')
   await dice('#respuesta', /Pasa por el cielo de Bahía Blanca|no se va a poder ver desde Bahía Blanca/)
   await pagina.click('#volver')
-  await dice('#mio', 'Volver a ver a <b>Pepe</b>')
+  await dice('#ayuda', 'Tocá uno para seguirlo')
   assert.deepEqual(errores, [])
   await contexto.close()
 
   const otra = await abrir(link.slice(base.length))
-  await otra.dice('#nombre', '<b>Pepe</b>')
+  await otra.dice('#nombre', nombre)
   await otra.contexto.close()
 })
 
@@ -119,18 +117,18 @@ test('la ubicación no sale del navegador', async () => {
   await contexto.close()
 })
 
-test('si la ubicación llega cuando ya abrió su satélite caído, se queda con el suyo', async () => {
+test('si la ubicación llega cuando ya eligió otro satélite, se queda con ese', async () => {
   const { contexto, pagina, errores, dice } = await abrir('', {}, () => {
-    localStorage.setItem('adopcion', '?norad=44713&lanzamiento=2019-074&nombre=Pepe')
     navigator.geolocation.getCurrentPosition = conLugar => { window.permitir = () => conLugar({ coords: { latitude: -38.7, longitude: -62.3 } }) }
   })
   await pagina.click('#ubicarme')
-  await pagina.click('#mio')
-  await dice('#historia', 'Se quemó al volver a la atmósfera')
+  await pagina.fill('#donde', '1008')
+  await pagina.press('#donde', 'Enter')
+  await dice('#historia', 'Salió el 11 de noviembre de 2019')
   await pagina.evaluate(() => permitir())
   await pagina.waitForTimeout(2000) // lo que tardaría en saltar al más cercano
-  assert.equal(await pagina.textContent('#nombre'), 'Pepe')
-  assert.equal(await pagina.locator('#bautizar').isVisible(), false)
+  assert.doesNotMatch(await pagina.textContent('#historia'), /Cuando lo encontraste/)
+  assert.equal(await pagina.textContent('#nombre'), 'STARLINK-1008')
   assert.deepEqual(errores, [])
   await contexto.close()
 })

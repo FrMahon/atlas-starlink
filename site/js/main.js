@@ -1,5 +1,5 @@
 import { CIUDADES } from './ciudades.js'
-import { armar, leer, limpiarNombre } from './enlace.js'
+import { armar, leer, limpiarTexto } from './enlace.js'
 import { avisoAtraso, buscar, DIAS_CIELO, fraseCielo, frases, sinSigla, trazo } from './ficha.js'
 import { ACENTO, CAYENDO, crearMundo } from './mundo.js'
 import { coordenadas, curiosidades, enVivo, orbita, tramos } from './numeros.js'
@@ -21,13 +21,6 @@ const traer = async ruta => {
   const respuesta = await fetch(ruta).catch(() => fetch(ruta, { cache: 'force-cache' }))
   if (!respuesta.ok) throw new Error(`${ruta}: ${respuesta.status}`)
   return respuesta.json()
-}
-
-// La adopción vive en este navegador, con el mismo formato que el link. Sin permiso para guardar, dura lo que dure la página.
-let guardada = null
-const adopcion = {
-  leer() { try { return leer(localStorage.getItem('adopcion') ?? '') ?? guardada } catch { return guardada } },
-  guardar(nueva) { guardada = nueva; try { localStorage.setItem('adopcion', armar(nueva)) } catch { /* sigue en memoria */ } },
 }
 
 /** Sin 3D igual se puede buscar, leer la ficha y ver los números. */
@@ -82,19 +75,17 @@ async function empezar() {
   let quien = null // { norad, lanzamiento, original }: el de la ficha, esté volando o ya caído
   let espera = 0, cercania = '', intento = 0 // intento: lo que contesta tarde a uno viejo no cuenta
   const lanzamientos = () => (lanzamientos.pedido ??= traer('datos/lanzamientos.json').catch(e => { lanzamientos.pedido = null; throw e }))
-  const suyo = () => { const mia = adopcion.leer(); return mia && mia.norad === quien?.norad ? mia : null }
 
   const pedirCamino = () => {
     pedidoCamino = reloj.t
     trabajador.postMessage({ tipo: 'camino', indice: elegido, t: reloj.t })
   }
   const modelo = () => modeloDe(elegido)
-  const nombreDe = quien => quien.apodo || suyo()?.nombre || ''
-  const elegir = (i, apodo = '') => {
+  const elegir = i => {
     if (i === elegido) return
     intento++
     clearTimeout(espera)
-    const datos = { norad: dato(i, 'norad'), lanzamiento: dato(i, 'lanzamiento'), original: nombres[i], apodo }
+    const datos = { norad: dato(i, 'norad'), lanzamiento: dato(i, 'lanzamiento'), original: nombres[i] }
     if (Math.hypot(...mundo.posicion(i)) < .5) { // la órbita ya no se puede calcular: queda su historia
       cercania = 'Hoy no pudimos calcular dónde está. '
       return soloHistoria(datos)
@@ -134,21 +125,18 @@ async function empezar() {
   async function abrirFicha(nuevo) {
     quien = nuevo
     mostrarParte(null)
-    $('#nombre').textContent = nombreDe(nuevo) || nuevo.original
+    $('#nombre').textContent = nuevo.original
     $('#elegido').hidden = false
     $('#numeros').hidden = $('#vuelo').hidden = $('#modelo').hidden = elegido === null
     $('#entrada').hidden = $('#ayuda').hidden = $('#todos').hidden = $('footer').hidden = true
-    $('#bautizar').hidden = $('#alturas').hidden = true
+    $('#alturas').hidden = true
     $('#respuesta').textContent = $('#historia').textContent = ''
-    $('#adoptar').textContent = suyo() ? 'Cambiarle el nombre' : 'Adoptarlo'
-    $('#adoptar').hidden = $('#compartir').hidden = elegido === null // un caído, recién cuando se confirma que existió
+    $('#compartir').hidden = elegido === null // un caído, recién cuando se confirma que existió
     $('#hermanos').hidden = familia().length === 0
     $('#partes').hidden = $('#cielo').hidden = elegido === null
     acomodar()
     $('#nombre').focus({ preventScroll: true })
     const cerca = cercania
-    // se arma al final: mientras cargaba la historia pudo haberle puesto nombre
-    const presentacion = () => nombreDe(nuevo) ? `${nombreDe(nuevo)} es ${nuevo.original}. ` : ''
     cercania = ''
     try {
       const [vidas, todos] = await Promise.all([traer(`datos/vidas/${nuevo.lanzamiento}.json`), lanzamientos().catch(() => ({}))]) // sin los cohetes, igual hay historia
@@ -156,15 +144,14 @@ async function empezar() {
       if (quien !== nuevo) return // ya eligió otro
       if (!vida) throw new Error(`sin datos de ${nuevo.norad}`)
       nuevo.original = sinSigla(vida.nombre)
-      $('#nombre').textContent = nombreDe(nuevo) || nuevo.original
+      $('#nombre').textContent = nuevo.original
       $('#compartir').hidden = false
-      $('#adoptar').hidden = !$('#bautizar').hidden
-      $('#historia').textContent = presentacion() + cerca + frases(vida, todos[nuevo.lanzamiento], hoy()).join(' ')
+      $('#historia').textContent = cerca + frases(vida, todos[nuevo.lanzamiento], hoy()).join(' ')
       dibujarAlturas(vida.alturas)
       if (elegido !== null && vida.nacimiento) mostrarCuriosidades((Date.now() - Date.parse(vida.nacimiento)) / 864e5)
     } catch (error) {
       console.warn(error)
-      if (quien === nuevo) $('#historia').textContent = presentacion() + cerca + (elegido === null ? 'No encontramos este satélite. Puede que el link esté mal copiado.' : 'No pudimos cargar su historia. Probá de nuevo en un rato.')
+      if (quien === nuevo) $('#historia').textContent = cerca + (elegido === null ? 'No encontramos este satélite. Puede que el link esté mal copiado.' : 'No pudimos cargar su historia. Probá de nuevo en un rato.')
     }
   }
   const familia = () => quien?.lanzamiento ? indices(i => i !== elegido && dato(i, 'lanzamiento') === quien.lanzamiento) : []
@@ -195,12 +182,9 @@ async function empezar() {
 
   // ---- la entrada: todos los satélites, o solo un grupo encendido
   function mostrarEntrada(mensaje) {
-    const mia = adopcion.leer()
     $('#entrada').hidden = $('#ayuda').hidden = $('footer').hidden = false
     $('#todos').hidden = true
     mundo.resaltar(null)
-    $('#mio').hidden = !mia
-    if (mia) $('#mio').textContent = `Volver a ver a ${mia.nombre || `tu Starlink`}`
     $('#ayuda').textContent = mensaje ?? (con3D
       ? `${numero.format(filas.length)} satélites dando vueltas a la Tierra. Tocá uno para seguirlo.`
       : 'Este navegador no puede mostrar el mundo 3D, pero podés buscar un satélite y conocer su vida.')
@@ -223,25 +207,25 @@ async function empezar() {
   $('#cayendo').addEventListener('click', () => mostrarGrupo(cayendo, CAYENDO,
     'Estos están cayendo y van a quemarse en la atmósfera. Tocá uno para conocerlo.', 'Ver todos', () => mostrarEntrada()))
   $('#hermanos').addEventListener('click', () => {
-    const { norad, lanzamiento, original } = quien, propio = nombreDe(quien), nombre = propio || original, cuales = familia()
-    mostrarGrupo(cuales, ACENTO, cuales.length === 1 ? `Este subió en el mismo cohete que ${nombre}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${nombre}.`,
-      `Volver a ${nombre}`, () => ir({ norad, lanzamiento, nombre: propio }))
+    const { norad, lanzamiento, original } = quien, cuales = familia()
+    mostrarGrupo(cuales, ACENTO, cuales.length === 1 ? `Este subió en el mismo cohete que ${original}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${original}.`,
+      `Volver a ${original}`, () => ir({ norad, lanzamiento }))
   })
 
   /** Va a un satélite por su número: si ya no vuela, muestra solo su historia. */
-  function ir({ norad, lanzamiento, nombre }) {
+  function ir({ norad, lanzamiento }) {
     const i = filas.findIndex(fila => fila[campos.indexOf('norad')] === norad)
-    if (i >= 0) return elegir(i, nombre)
-    soloHistoria({ norad, lanzamiento, original: `Starlink número ${norad}`, apodo: nombre })
+    if (i >= 0) return elegir(i)
+    soloHistoria({ norad, lanzamiento, original: `Starlink número ${norad}` })
   }
   function abrirEnlace() {
     const pedido = leer(location.search)
     if (pedido) ir(pedido)
   }
 
-  // ---- adoptar
+  // ---- el más cercano
   let origen = null
-  function adoptarCerca(lat, lon, lugar) {
+  function buscarCerca(lat, lon, lugar) {
     origen = { lat, lon, lugar, intento: ++intento }
     casa = { lat, lon, lugar }
     reloj.volverAAhora() // el más cercano de verdad, ahora mismo
@@ -260,7 +244,6 @@ async function empezar() {
     espera = setTimeout(() => {
       cercania = `Cuando lo encontraste pasaba a ${distancia} ${lugar ? `de ${lugar}` : 'tuyo'}. `
       elegir(indice)
-      if (!suyo()) pedirNombre()
     }, quieto || !con3D ? 0 : 4200)
   }
   /** Pide la ubicación y avisa en `donde`. Si mientras tanto eligió otra cosa, no hace nada. */
@@ -271,7 +254,7 @@ async function empezar() {
     navigator.geolocation.getCurrentPosition(({ coords }) => { if (este === intento) conLugar(coords.latitude, coords.longitude) },
       () => { if (este === intento) sinPermiso() }, { timeout: 15_000, maximumAge: 3_600_000 })
   }
-  $('#ubicarme').addEventListener('click', () => ubicar('#ayuda', (lat, lon) => adoptarCerca(lat, lon, ''), () => {
+  $('#ubicarme').addEventListener('click', () => ubicar('#ayuda', (lat, lon) => buscarCerca(lat, lon, ''), () => {
     $('#ayuda').textContent = 'No pudimos ver dónde estás. Escribí tu ciudad y lo buscamos igual.'
     $('#donde').focus()
   }))
@@ -293,42 +276,18 @@ async function empezar() {
     e.preventDefault()
     const texto = $('#donde').value, hallado = buscar(texto, nombres)
     if (!hallado) {
-      $('#ayuda').textContent = texto.trim() ? `No encontramos «${limpiarNombre(texto)}». Probá con una ciudad grande cercana o con otro número.` : 'Escribí una ciudad o el número de un Starlink.'
+      $('#ayuda').textContent = texto.trim() ? `No encontramos «${limpiarTexto(texto)}». Probá con una ciudad grande cercana o con otro número.` : 'Escribí una ciudad o el número de un Starlink.'
       return $('#donde').focus()
     }
     $('#donde').value = ''
     $('#donde').blur()
-    if (hallado.ciudad) adoptarCerca(hallado.ciudad[1], hallado.ciudad[2], hallado.ciudad[0])
+    if (hallado.ciudad) buscarCerca(hallado.ciudad[1], hallado.ciudad[2], hallado.ciudad[0])
     else elegir(hallado.indice)
   })
-  $('#mio').addEventListener('click', () => ir(adopcion.leer()))
-
-  function pedirNombre() {
-    $('#bautizar').hidden = false
-    $('#adoptar').hidden = true
-    $('#apodo').value = suyo()?.nombre ?? ''
-    $('#respuesta').textContent = ''
-    $('#apodo').focus({ preventScroll: true })
-  }
-  $('#adoptar').addEventListener('click', pedirNombre)
-  $('#bautizar').addEventListener('submit', e => {
-    e.preventDefault()
-    const nombre = limpiarNombre($('#apodo').value)
-    if (!nombre) return $('#apodo').focus()
-    adopcion.guardar({ norad: quien.norad, lanzamiento: quien.lanzamiento, nombre })
-    quien.apodo = nombre
-    $('#nombre').textContent = nombre
-    $('#adoptar').textContent = 'Cambiarle el nombre'
-    $('#adoptar').hidden = false
-    $('#bautizar').hidden = true
-    $('#respuesta').textContent = `${nombre} es ${quien.original}, y ahora es tuyo. Compartilo para que lo sigan.`
-    $('#compartir').focus({ preventScroll: true })
-  })
   $('#compartir').addEventListener('click', async () => {
-    const propio = nombreDe(quien), nombre = propio || quien.original
-    const url = location.origin + location.pathname + armar({ norad: quien.norad, lanzamiento: quien.lanzamiento, nombre: propio })
+    const url = location.origin + location.pathname + armar(quien)
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      return navigator.share({ title: `${nombre}, un Starlink`, url }).catch(() => {}) // canceló: no hay nada que avisar
+      return navigator.share({ title: `${quien.original}, en Atlas Starlink`, url }).catch(() => {}) // canceló: no hay nada que avisar
     }
     try {
       await navigator.clipboard.writeText(url)
@@ -441,8 +400,7 @@ async function empezar() {
   $('#volver').addEventListener('click', soltar)
   addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
-    if (e.target.id === 'apodo') { $('#bautizar').hidden = true; $('#adoptar').hidden = false; $('#adoptar').focus({ preventScroll: true }) }
-    else if (parte) cerrarParte()
+    if (parte) cerrarParte()
     else if (quien) soltar()
     else if (!$('#todos').hidden) mostrarEntrada()
   })

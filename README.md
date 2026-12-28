@@ -4,7 +4,7 @@
 
 # Atlas Starlink
 
-Encontrá el satélite que te está pasando más cerca, ponele nombre y seguí su vida en un mundo 3D.
+Los satélites Starlink en vivo, en un mundo 3D. Encontrá el que te está pasando más cerca y seguí su vida.
 
 [![Pruebas](https://img.shields.io/github/actions/workflow/status/FrMahon/atlas-starlink/pruebas.yml?branch=main&label=pruebas&labelColor=050818&color=0066ff)](https://github.com/FrMahon/atlas-starlink/actions/workflows/pruebas.yml)
 ![Python](https://img.shields.io/badge/Python-2b4f8f?logo=python&logoColor=white)
@@ -34,7 +34,7 @@ Proyecto independiente, sin relación con SpaceX.
 
 ## Qué se puede hacer
 
-- **Adoptar** el más cercano a tu ubicación o a una ciudad, ponerle nombre y compartirlo con un link.
+- **Encontrar** el más cercano a tu ubicación o a una ciudad, y compartirlo con un link.
 - **Volar con cualquiera.** El modelo cambia según sea V1, V2 Mini o V3.
 - **Desarmarlo:** tocar cada parte, separar sus piezas y ver la fuente de cada dato.
 - **Seguirlo en vivo:** velocidad, altura, recorrido y curiosidades, como cuántos amaneceres ve por día.

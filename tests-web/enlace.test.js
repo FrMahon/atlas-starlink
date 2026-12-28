@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { armar, leer, limpiarNombre } from '../site/js/enlace.js'
+import { armar, leer, limpiarTexto } from '../site/js/enlace.js'
 
-test('lo que se arma se puede leer, con tildes y emojis', () => {
-  for (const nombre of ['Pepe', 'Ñandú José 🛰️', 'a&b=c#d+e %41', '']) {
-    const adopcion = { norad: 100123, lanzamiento: '2024-001', nombre }
-    assert.deepEqual(leer(armar(adopcion)), adopcion)
-  }
+test('lo que se arma se puede leer', () => {
+  const satelite = { norad: 100123, lanzamiento: '2024-001' }
+  assert.deepEqual(leer(armar(satelite)), satelite)
 })
 
 test('un link roto o tocado a mano no se lee', () => {
@@ -16,12 +14,11 @@ test('un link roto o tocado a mano no se lee', () => {
   }
 })
 
-test('el nombre es texto corto y de una sola línea', () => {
-  assert.equal(limpiarNombre('<img src=x>'), '<img src=x>')
-  assert.equal(limpiarNombre('x'.repeat(200)).length, 30)
-  assert.equal(limpiarNombre('  Juana\n\tla   loca\u202e '), 'Juana la loca')
-  assert.equal(limpiarNombre('\u200b\u2060 \u061c'), '') // invisible no es un nombre
-  assert.equal(limpiarNombre('👨‍👩‍👧 Pepe'), '👨‍👩‍👧 Pepe') // los emojis compuestos siguen enteros
-  assert.equal([...limpiarNombre('🛰'.repeat(40))].length, 30) // sin partir un emoji al medio
-  assert.equal(leer('?norad=1&lanzamiento=2024-001&nombre=' + 'x'.repeat(90)).nombre.length, 30)
+test('lo que se escribió se muestra como texto corto y de una sola línea', () => {
+  assert.equal(limpiarTexto('<img src=x>'), '<img src=x>')
+  assert.equal(limpiarTexto('x'.repeat(200)).length, 30)
+  assert.equal(limpiarTexto('  Juana\n\tla   loca\u202e '), 'Juana la loca')
+  assert.equal(limpiarTexto('\u200b\u2060 \u061c'), '') // lo invisible no cuenta
+  assert.equal(limpiarTexto('👨‍👩‍👧 Pepe'), '👨‍👩‍👧 Pepe') // los emojis compuestos siguen enteros
+  assert.equal([...limpiarTexto('🛰'.repeat(40))].length, 30) // sin partir un emoji al medio
 })
