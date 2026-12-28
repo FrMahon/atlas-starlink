@@ -1,5 +1,5 @@
 [project]
-name = "adopta-un-starlink"
+name = "atlas-starlink"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = ["dagster==1.13.35", "duckdb==2.0.1", "numpy==2.5.5", "pillow==13.0.0"]

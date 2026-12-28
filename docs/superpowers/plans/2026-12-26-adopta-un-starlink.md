@@ -1,5 +1,8 @@
 # Adoptá un Starlink: plan de construcción
 
+> **Nota del 2026-12-28:** el proyecto pasó a llamarse **Atlas Starlink** y es solo de visualización: ya no se adoptan
+> satélites ni se les pone nombre. Este documento queda como se escribió.
+
 
 **Goal:** Una página con un mundo 3D donde cada persona adopta el Starlink que tiene más cerca y sigue su vida, alimentada por un pipeline diario.
 

@@ -2,18 +2,18 @@
 
 <img src="site/img/compartir.jpg" alt="Un satélite Starlink con sus paneles abiertos, sobre el mar" width="100%">
 
-# Adoptá un Starlink
+# Atlas Starlink
 
 Encontrá el satélite que te está pasando más cerca, ponele nombre y seguí su vida en un mundo 3D.
 
-[![Pruebas](https://img.shields.io/github/actions/workflow/status/FrMahon/adopta-un-starlink/pruebas.yml?branch=main&label=pruebas&labelColor=050818&color=0066ff)](https://github.com/FrMahon/adopta-un-starlink/actions/workflows/pruebas.yml)
+[![Pruebas](https://img.shields.io/github/actions/workflow/status/FrMahon/atlas-starlink/pruebas.yml?branch=main&label=pruebas&labelColor=050818&color=0066ff)](https://github.com/FrMahon/atlas-starlink/actions/workflows/pruebas.yml)
 ![Python](https://img.shields.io/badge/Python-2b4f8f?logo=python&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/DuckDB-2b4f8f?logo=duckdb&logoColor=white)
 ![Dagster](https://img.shields.io/badge/Dagster-2b4f8f)
 ![Three.js](https://img.shields.io/badge/Three.js-2b4f8f?logo=threedotjs&logoColor=white)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-0066ff?labelColor=050818)](LICENSE)
 
-**[Abrir la página](https://frmahon.github.io/adopta-un-starlink/)** ·
+**[Abrir la página](https://frmahon.github.io/atlas-starlink/)** ·
 [Cómo funciona](#cómo-funciona) ·
 [Correrlo](#correrlo) ·
 [Fuentes](#fuentes-y-licencias)
@@ -130,7 +130,7 @@ Queda en http://localhost:8000.
 | Ver los assets en Dagster | `dagster dev -m pipeline.definitions` |
 
 > [!NOTE]
-> CelesTrak pide no bajar los mismos datos más de una vez cada dos horas. Con `ADOPTA_DIA=2026-12-26` se vuelve a
+> CelesTrak pide no bajar los mismos datos más de una vez cada dos horas. Con `ATLAS_DIA=2026-12-26` se vuelve a
 > procesar un día ya bajado sin pedirlo de nuevo.
 
 ## Estructura

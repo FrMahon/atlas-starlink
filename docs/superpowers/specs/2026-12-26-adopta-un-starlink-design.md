@@ -1,5 +1,8 @@
 # Adoptá un Starlink: diseño
 
+> **Nota del 2026-12-28:** el proyecto pasó a llamarse **Atlas Starlink** y es solo de visualización: ya no se adoptan
+> satélites ni se les pone nombre. Este documento queda como se escribió.
+
 Aprobado el 2026-12-26.
 
 ## Intención

@@ -13,8 +13,8 @@ from pipeline.fuentes import FuenteError
 @pytest.fixture
 def corrida(muestras, tmp_path, monkeypatch):
     """Corre el pipeline con las muestras ya descargadas: no sale a internet."""
-    monkeypatch.setenv("ADOPTA_DATOS", str(tmp_path / "datos"))
-    monkeypatch.setenv("ADOPTA_SALIDA", str(tmp_path / "salida"))
+    monkeypatch.setenv("ATLAS_DATOS", str(tmp_path / "datos"))
+    monkeypatch.setenv("ATLAS_SALIDA", str(tmp_path / "salida"))
     monkeypatch.setattr(definitions, "MINIMO_SATELITES", 5)
 
     def sin_internet(crudo, dia):
@@ -23,7 +23,7 @@ def corrida(muestras, tmp_path, monkeypatch):
     monkeypatch.setattr(nubes, "bajar", sin_internet)
 
     def correr(dia, orbitas=None, sin=""):
-        monkeypatch.setenv("ADOPTA_DIA", dia)
+        monkeypatch.setenv("ATLAS_DIA", dia)
         crudo = tmp_path / "datos" / "crudo" / dia
         shutil.copytree(muestras, crudo, ignore=shutil.ignore_patterns(sin))
         if orbitas:

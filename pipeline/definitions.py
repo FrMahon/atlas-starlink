@@ -20,12 +20,12 @@ CONTROLES = {  # True: si falla, no se publica
 
 
 def _hoy() -> date:
-    dia = os.environ.get("ADOPTA_DIA")
+    dia = os.environ.get("ATLAS_DIA")
     return date.fromisoformat(dia) if dia else datetime.now(UTC).date()
 
 
 def _base() -> Path:
-    return Path(os.environ.get("ADOPTA_DATOS", "datos"))
+    return Path(os.environ.get("ATLAS_DATOS", "datos"))
 
 
 def _crudo() -> Path:
@@ -43,7 +43,7 @@ def _lanzamientos_guardados() -> Path:
 @contextmanager
 def _conexion():
     _base().mkdir(parents=True, exist_ok=True)
-    with duckdb.connect(str(_base() / "adopta.duckdb")) as con:
+    with duckdb.connect(str(_base() / "atlas.duckdb")) as con:
         yield con
 
 
@@ -130,7 +130,7 @@ def archivos_pagina() -> None:
     """Lo que lee la página."""
     cielo = _archivo_nubes()
     with _conexion() as con:
-        publicar(con, Path(os.environ.get("ADOPTA_SALIDA", "site/datos")), _hoy(), cielo if cielo.exists() else None)
+        publicar(con, Path(os.environ.get("ATLAS_SALIDA", "site/datos")), _hoy(), cielo if cielo.exists() else None)
 
 
 defs = dg.Definitions(
