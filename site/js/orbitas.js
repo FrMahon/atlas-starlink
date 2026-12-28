@@ -73,6 +73,24 @@ export function camino(satrec, fecha) {
   return { puntos, desde }
 }
 
+/** En la escena van muy agrandados: achica los radios de los que se tocarían entre sí o con el que se sigue, sin correr a nadie de su lugar. */
+export function evitarChoques(cuantos, centros, radios, seguido, radioSeguido) {
+  for (let i = 0; i < cuantos; i++) {
+    const x = centros[i * 3], y = centros[i * 3 + 1], z = centros[i * 3 + 2]
+    if (seguido) radios[i] = Math.min(radios[i], Math.max(Math.hypot(x - seguido[0], y - seguido[1], z - seguido[2]) - radioSeguido, 0))
+    for (let j = 0; j < i; j++) {
+      const dx = x - centros[j * 3], juntos = radios[i] + radios[j]
+      if (dx > juntos || dx < -juntos) continue // casi todos: son decenas de miles de pares por cuadro
+      const dy = y - centros[j * 3 + 1], dz = z - centros[j * 3 + 2]
+      const lejos = dx * dx + dy * dy + dz * dz
+      if (lejos >= juntos * juntos) continue
+      const k = Math.sqrt(lejos) / juntos
+      radios[i] *= k
+      radios[j] *= k
+    }
+  }
+}
+
 const NOCHE = Math.sin(-6 * Math.PI / 180) // recién con el sol 6° bajo el horizonte se ven puntos en el cielo
 const PASO_MS = 20_000
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { aSatrec, calcular, camino, direccionSol, lugar, masCercano, proximaPasada } from '../site/js/orbitas.js'
+import { aSatrec, calcular, camino, direccionSol, evitarChoques, lugar, masCercano, proximaPasada } from '../site/js/orbitas.js'
 
 const muestra = JSON.parse(readFileSync(new URL('../tests/muestras/starlink.json', import.meta.url)))
 const campos = ['norad', 'EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE',
@@ -119,6 +119,15 @@ test('la próxima pasada es de noche, con el satélite alto y al sol', () => {
 
 test('donde nunca anochece no hay pasada para ver', () => {
   assert.equal(proximaPasada(satrecs[0], new Date('2026-12-26T00:00:00Z'), -75, 0, 2), null)
+})
+
+test('los satélites agrandados se achican lo justo para no tocarse', () => {
+  const centros = new Float32Array([0, 0, 0, 3, 0, 0, 20, 0, 0, 30, 0, 0, 39, 0, 0]), radios = new Float32Array([2, 4, 1, 1, 3])
+  evitarChoques(5, centros, radios, [40, 0, 0], 8)
+  cerca(radios, [1, 2, 1, 1, 0], 1e-6) // dos que se tocan, dos sueltos y uno adentro del que se sigue
+  const alBorde = new Float32Array([5])
+  evitarChoques(1, new Float32Array([30, 0, 0]), alBorde, [40, 0, 0], 8)
+  cerca(alBorde, [2], 1e-6)
 })
 
 test('una fila sin fecha no frena a las demás', () => {

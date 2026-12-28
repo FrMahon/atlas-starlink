@@ -613,6 +613,8 @@ export function crearSiluetas(cantidad) {
     })).scale(METRO, METRO, METRO)
     const malla = new THREE.InstancedMesh(geometria, material, cantidad)
     malla.setColorAt(0, new THREE.Color()) // con color desde el principio: si no, el efecto se compilaría de nuevo
+    geometria.computeBoundingSphere()
+    malla.userData.radio = geometria.boundingSphere.center.length() + geometria.boundingSphere.radius // gira sobre el origen, que en el V1 no es el centro
     malla.count = 0
     malla.frustumCulled = false
     return [cual, malla]

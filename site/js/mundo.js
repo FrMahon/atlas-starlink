@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { crearCalidad } from './calidad.js'
 import { TOPE } from './materiales.js'
-import { lugar } from './orbitas.js'
+import { evitarChoques, lugar } from './orbitas.js'
 import { crearSatelite, crearSiluetas, cualSilueta, MODELOS, olvidarModelos } from './satelite.js'
 import { crearTierra } from './tierra.js'
 
@@ -272,17 +272,28 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
 
   /** Los que pasan cerca de la cámara se dibujan con su forma, sus paneles al sol y el color de su estado. */
   const punto = new THREE.Vector3(), [ejeX, ejeY, ejeZ] = [0, 1, 2].map(() => new THREE.Vector3()), tinte = new THREE.Color()
+  const cercanos = new Int32Array(cantidad), centros = new Float32Array(cantidad * 3), radios = new Float32Array(cantidad)
   function dibujarVecinos() {
     for (const malla of Object.values(siluetas)) malla.count = 0
     if (comunes.filtro.value) return // con un grupo encendido, solo importan sus marcas
     const k = comunes.mezcla.value, { x, y, z } = camara.position
+    let cuantos = 0
     for (let i = 0; i < cantidad; i++) {
       const j = i * 3, dx = a[j] + (b[j] - a[j]) * k - x, dy = a[j + 1] + (b[j + 1] - a[j + 1]) * k - y, dz = a[j + 2] + (b[j + 2] - a[j + 2]) * k - z
-      const malla = figuras[i], n = malla.count
-      if (dx * dx + dy * dy + dz * dz > CERCA * CERCA || i === seguido || n === malla.instanceMatrix.count) continue
+      if (dx * dx + dy * dy + dz * dz > CERCA * CERCA || i === seguido) continue
       const tam = VECINO * THREE.MathUtils.smoothstep(CERCA - donde(i, punto).distanceTo(camara.position), 0, CERCA / 2) * comunes.aparecer.value
       if (!tam) continue
-      ejeY.copy(punto).normalize()
+      punto.toArray(centros, cuantos * 3)
+      radios[cuantos] = tam * figuras[i].userData.radio
+      cercanos[cuantos++] = i
+    }
+    // las piezas salen un poco del radio del modelo, y más si están separadas
+    if (modelo) evitarChoques(cuantos, centros, radios, p.set(0, modelo.userData.centro, 0).applyQuaternion(modelo.quaternion).add(modelo.position).toArray(), modelo.userData.radio * (1.1 + .35 * separacion))
+    else evitarChoques(cuantos, centros, radios)
+    for (let c = 0; c < cuantos; c++) {
+      const i = cercanos[c], j = i * 3, malla = figuras[i], n = malla.count, tam = radios[c] / malla.userData.radio
+      if (!tam || n === malla.instanceMatrix.count) continue
+      ejeY.copy(punto.fromArray(centros, c * 3)).normalize()
       ejeX.fromArray(a, j).cross(q.fromArray(b, j)).cross(ejeY).cross(ejeY).normalize() // al costado de hacia donde va
       if (malla === siluetas.v1) { // el V1 gira entero sobre su eje; de los otros se inclinan las alas, y de lejos alcanza con inclinar todo
         ejeZ.copy(sol.value).addScaledVector(ejeY, -sol.value.dot(ejeY)).normalize()
