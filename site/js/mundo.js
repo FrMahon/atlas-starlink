@@ -100,17 +100,47 @@ function crearCielo() {
   return cielo
 }
 
+// El disco lo tapa la Tierra; el resplandor no, porque nace en la lente: baja según cuánto disco asoma.
+const RADIO_SOL = .45, ALCANCE_SOL = 14 // en grados. El disco real mide .27, pero encandila y se ve más grande
+const VERTICE_SOL = /* glsl */ `
+  varying vec2 vGrados; varying vec3 vMundo; varying float vAsoma, vAltura;
+  void main() {
+    vec4 centro = modelMatrix * vec4(0., 0., 0., 1.), p = viewMatrix * centro;
+    p.xy += position.xy * length(p.xyz) * ${Math.tan(ALCANCE_SOL * Math.PI / 180).toFixed(4)};
+    vGrados = position.xy * ${ALCANCE_SOL.toFixed(1)};
+    vMundo = (inverse(viewMatrix) * p).xyz;
+    // a qué altura del suelo pasa la luz antes de llegar a la cámara
+    vec3 hacia = normalize(centro.xyz - cameraPosition);
+    float fondo = -dot(cameraPosition, hacia);
+    vAltura = fondo > 0. ? length(cross(cameraPosition, hacia)) - 1. : 1.;
+    float medio = max(fondo, .05) * ${Math.tan(RADIO_SOL * Math.PI / 180).toFixed(5)};
+    vAsoma = smoothstep(-medio, medio, vAltura);
+    gl_Position = projectionMatrix * p;
+  }`
+const FRAGMENTO_SOL = /* glsl */ `
+  varying vec2 vGrados; varying vec3 vMundo; varying float vAsoma, vAltura;
+  void main() {
+    float r = length(vGrados), fino = fwidth(r);
+    vec3 hacia = normalize(vMundo - cameraPosition);
+    float altura = dot(cameraPosition, hacia) < 0. ? length(cross(cameraPosition, hacia)) - 1. : 1.;
+    float disco = smoothstep(${RADIO_SOL} + fino, ${RADIO_SOL} - fino, r) * smoothstep(-.0004, .0004, altura);
+    float giro = atan(vGrados.y, vGrados.x);
+    float rayos = pow(abs(cos(giro * 3. + .4)), 60.) * exp(-r * .55) + .5 * pow(abs(cos(giro * 4. + 1.1)), 90.) * exp(-r * .9);
+    float halo = .5 / (1. + r * r * 2.2) + .05 * exp(-r * .35) + .1 * rayos;
+    halo *= pow(max(1. - r / ${ALCANCE_SOL.toFixed(1)}, 0.), 2.) * vAsoma;
+    vec3 color = mix(vec3(1., .5, .2), vec3(1., .97, .92), smoothstep(0., .014, vAltura)); // al ras del aire se pone naranja
+    gl_FragColor = vec4(color * (disco * 7. + halo), 1.);
+    #include <colorspace_fragment>
+  }`
+
 function crearSol() {
-  const lienzo = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
-  const pincel = lienzo.getContext('2d')
-  const degrade = pincel.createRadialGradient(128, 128, 0, 128, 128, 128)
-  for (const [punto, color] of [[0, '#fff'], [.07, '#fffaf0'], [.11, '#ffe9c466'], [.35, '#ffd9a018'], [1, '#ffd9a000']]) degrade.addColorStop(punto, color)
-  pincel.fillStyle = degrade
-  pincel.fillRect(0, 0, 256, 256)
-  const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lienzo), color: new THREE.Color().setScalar(4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  const sprite = new THREE.Sprite(material)
-  sprite.scale.setScalar(9)
-  return sprite
+  // va con los opacos, después de la Tierra y antes de los satélites: así ellos lo tapan y ella no lo corta
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    vertexShader: VERTICE_SOL, fragmentShader: FRAGMENTO_SOL, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false,
+  }))
+  sol.renderOrder = -1
+  sol.frustumCulled = false
+  return sol
 }
 
 /** Lo que se refleja en el metal del satélite: arriba, el cielo con la franja de la galaxia; abajo, la Tierra con nubes y su borde de aire. */
@@ -172,6 +202,8 @@ export function crearMundo(canvas, satelites, { chico = false, quieto = false } 
   luzSol.castShadow = true
   luzSol.shadow.mapSize.setScalar(chico ? 1024 : 2048)
   const luzCielo = new THREE.HemisphereLight('#8fb8ff', '#2f6fd0', 0) // apenas: la Tierra ilumina la panza y el cielo casi nada
+  cielo.renderOrder = -3
+  tierra.grupo.renderOrder = -2
   escena.add(cielo, astro, luzSol, luzSol.target, luzCielo)
   escena.environment = crearReflejos(pintor)
 

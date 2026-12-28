@@ -76,7 +76,14 @@ const FRAGMENTO_AIRE = /* glsl */ `
     vec3 n = normalize(vMundo);
     float borde = pow(max(-dot(n, normalize(cameraPosition - vMundo)), 0.), 3.2);
     float claro = smoothstep(-.3, .35, dot(n, sol));
-    gl_FragColor = vec4(mix(vec3(.9, .38, .22), vec3(.28, .55, 1.), claro), borde * claro * 2.2);
+    vec3 color = mix(vec3(.9, .38, .22), vec3(.28, .55, 1.), claro) * borde * claro * 2.2;
+    // alrededor del sol, el aire se enciende: naranja pegado al suelo y azul más arriba
+    vec3 hacia = normalize(vMundo - cameraPosition);
+    float altura = max(length(cross(cameraPosition, hacia)) - 1., 0.);
+    vec3 alba = mix(vec3(1., .42, .12), vec3(.3, .58, 1.), smoothstep(.001, .013, altura));
+    float solAlto = dot(cameraPosition, sol) < 0. ? length(cross(cameraPosition, sol)) - 1. : 1.; // con el sol lejos del horizonte no hay amanecer
+    color += alba * exp(-altura * 110.) * pow(max(dot(hacia, sol), 0.), 90.) * 1.1 * smoothstep(.07, .02, solAlto);
+    gl_FragColor = vec4(min(color, ${TOPE.toFixed(1)}), 1.);
     #include <colorspace_fragment>
   }`
 
