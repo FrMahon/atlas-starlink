@@ -79,7 +79,7 @@ Umbrales de estado, formato de los archivos publicados, dónde se guarda el hist
 
 ## Condiciones
 
-- Commits con identidad noreply y sin atribución a herramientas.
+- Commits con identidad noreply, con Claude como coautor y mensajes `tipo(ámbito): qué hace`.
 - Pedir permiso antes de crear el repo remoto, de cada push y de activar Pages.
 
 ## Agregados del 2026-12-26 (pedidos después de ver el mundo andando)

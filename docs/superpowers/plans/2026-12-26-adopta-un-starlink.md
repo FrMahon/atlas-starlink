@@ -20,7 +20,7 @@
 - Sin logos de SpaceX; aviso visible: "Proyecto independiente, sin relación con SpaceX."
 - Textos en español rioplatense, sin jerga orbital.
 - La ubicación no sale del navegador. El nombre se escribe con `textContent`, nunca como HTML.
-- Commits con la identidad noreply ya configurada y sin atribución a herramientas.
+- Commits con la identidad noreply ya configurada, con Claude como coautor y mensajes `tipo(ámbito): qué hace`.
 - Permiso del usuario antes de crear el remoto, de cada push y de activar Pages.
 
 ## Review Focus
