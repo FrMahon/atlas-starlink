@@ -15,7 +15,7 @@ from pipeline.publicar import publicar
 MINIMO_SATELITES = 8000
 CONTROLES = {  # True: si falla, no se publica
     "cantidad": True, "sin_duplicados": True, "alturas": True,
-    "con_lanzamiento": True, "frescura": True, "catalogo_al_dia": False,
+    "con_lanzamiento": False, "frescura": True, "catalogo_al_dia": False,
 }
 
 
@@ -106,7 +106,7 @@ def foto_diaria() -> None:
 
 @dg.asset(deps=[foto_diaria])
 def satelites() -> None:
-    """Cómo está cada satélite: estable, subiendo, bajando, caído."""
+    """Cómo está cada satélite: estable, subiendo, bajando, cayendo, caído."""
     with _conexion() as con:
         transformar.calcular_estados(con, _fotos(), _hoy())
 

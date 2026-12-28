@@ -19,6 +19,13 @@ test('sin historia todavía, lo dice', () => {
   assert.ok(frases({ ...vida, estado: 'sin_historia' }, lanzamiento, HOY).includes('Todavía no juntamos suficientes días para saber si sube o baja.'))
 })
 
+test('solo promete que se quema el que está cayendo, no el que baja a otra órbita', () => {
+  assert.match(frases({ ...vida, estado: 'cayendo' }, lanzamiento, HOY).join(' '), /quemándose en la atmósfera/)
+  const bajando = frases({ ...vida, estado: 'bajando' }, lanzamiento, HOY).join(' ')
+  assert.match(bajando, /Está bajando/)
+  assert.doesNotMatch(bajando, /quem/)
+})
+
 test('cuenta de dónde salió, en qué cohete y cuántos hermanos tiene', () => {
   const texto = frases(vida, lanzamiento, HOY).join(' ')
   assert.match(texto, /24 de mayo de 2019 desde Cabo Cañaveral, Florida/)

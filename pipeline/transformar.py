@@ -146,11 +146,13 @@ def calcular_estados(con, carpeta_fotos: Path, hoy: date) -> None:
             case
                 when catalogo.estado_gcat = 'R' then 'reentrado'
                 when hoy.norad is null or hoy.epoca < $hoy::date - 7 then 'sin_datos'
+                -- más arriba, bajar puede ser solo un cambio de órbita
+                when hoy.altura_km - antes.altura_km <= -5 and hoy.altura_km < 300 then 'cayendo'
                 when hoy.altura_km - antes.altura_km <= -5 then 'bajando'
                 when hoy.altura_km - antes.altura_km >= 5 then 'subiendo'
                 when antes.norad is not null then 'estable'
                 -- ningún satélite en servicio vuela tan bajo; los recién lanzados sí, mientras suben
-                when hoy.altura_km < 300 and nacimiento < $hoy::date - 180 then 'bajando'
+                when hoy.altura_km < 300 and nacimiento < $hoy::date - 180 then 'cayendo'
                 else 'sin_historia'
             end as estado,
             catalogo.tipo,

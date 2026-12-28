@@ -119,6 +119,34 @@ test('la ubicación no sale del navegador', async () => {
   await contexto.close()
 })
 
+test('si la ubicación llega cuando ya abrió su satélite caído, se queda con el suyo', async () => {
+  const { contexto, pagina, errores, dice } = await abrir('', {}, () => {
+    localStorage.setItem('adopcion', '?norad=44713&lanzamiento=2019-074&nombre=Pepe')
+    navigator.geolocation.getCurrentPosition = conLugar => { window.permitir = () => conLugar({ coords: { latitude: -38.7, longitude: -62.3 } }) }
+  })
+  await pagina.click('#ubicarme')
+  await pagina.click('#mio')
+  await dice('#historia', 'Se quemó al volver a la atmósfera')
+  await pagina.evaluate(() => permitir())
+  await pagina.waitForTimeout(2000) // lo que tardaría en saltar al más cercano
+  assert.equal(await pagina.textContent('#nombre'), 'Pepe')
+  assert.equal(await pagina.locator('#bautizar').isVisible(), false)
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
+test('el botón de los que caen no cuenta a los que solo bajan', async () => {
+  const flota = structuredClone(datos['datos/flota.json'])
+  flota.filas[0][3] = flota.filas[2][3] = 'bajando'
+  flota.filas[1][3] = 'cayendo'
+  const { contexto, pagina, errores, dice } = await abrir('', {}, () => {}, pagina => pagina.route('**/datos/flota.json', ruta => ruta.fulfill({ json: flota })))
+  await dice('#cayendo', 'Ver los que están cayendo (1)')
+  await pagina.click('#cayendo')
+  await dice('#ayuda', 'van a quemarse en la atmósfera')
+  assert.deepEqual(errores, [])
+  await contexto.close()
+})
+
 test('un caído muestra su historia, y un link inventado lo dice', async () => {
   const caido = await abrir('?norad=44713&lanzamiento=2019-074')
   await caido.dice('#historia', 'Se quemó al volver a la atmósfera el 2 de octubre de 2024')

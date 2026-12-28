@@ -13,7 +13,7 @@ const AZUL = '#0066ff'
 const ENCENDIDO = 2.3 // por cuánto se multiplica lo que tiene que resplandecer: pasa el umbral, que nada más alcanza
 const glsl = color => `vec3(${new THREE.Color(color).toArray().map(v => v.toFixed(4))})`
 const CERCA = .3, VECINO = .22 // a menos de CERCA (casi 2000 km) un punto se vuelve silueta, que crece hasta VECINO veces el tamaño del que se sigue
-const DE_ESTADO = { bajando: new THREE.Color(CAYENDO), subiendo: new THREE.Color('#8fd8ff') }, COMUN = new THREE.Color('#fff')
+const DE_ESTADO = { cayendo: new THREE.Color(CAYENDO), subiendo: new THREE.Color('#8fd8ff') }, COMUN = new THREE.Color('#fff')
 const RESCATE_MS = 8000 // cuánto se espera a que vuelva la placa de video
 const ESTELA_LEJOS_MS = 16_000, ESTELA_CERCA_MS = 45_000 // cuánto de lo recorrido muestra cada estela
 const vec = (lat, lon) => new THREE.Vector3(...lugar(lat, lon))

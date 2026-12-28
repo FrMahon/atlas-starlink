@@ -47,7 +47,8 @@ Dagster lo orquesta y GitHub Actions lo corre una vez por día.
 - **Historial:** cada día se guarda una foto de la flota en Parquet, en la rama `datos`. Repetir un día
   reemplaza su foto, no la duplica.
 - **Estado:** si un satélite sube, baja o se mantiene sale de comparar sus alturas en el tiempo. Que falte
-  en CelesTrak no alcanza para darlo por caído: lo tiene que confirmar GCAT.
+  en CelesTrak no alcanza para darlo por caído: lo tiene que confirmar GCAT. Solo figura cayendo si ya está a
+  menos de 300 km: más arriba puede estar cambiando de órbita.
 - **Crudo:** la respuesta de cada fuente queda guardada 30 días, sin tocar.
 - **Fuentes caídas:** si Launch Library no responde, se sigue con los lanzamientos ya guardados. Si falla
   CelesTrak o GCAT, ese día no se publica.
@@ -58,7 +59,7 @@ Dagster lo orquesta y GitHub Actions lo corre una vez por día.
 | Cantidad | Hasta 10 % de diferencia con el día anterior | No publica |
 | Duplicados | Ninguno | No publica |
 | Alturas | 99,9 % entre 100 y 2.000 km | No publica |
-| Lanzamiento | 99 % cruza con su cohete | No publica |
+| Lanzamiento | 99 % cruza con su cohete | Avisa |
 | Frescura | La mitad de los datos, de 2 días o menos, y no de una fecha posterior | No publica |
 | Catálogo | 90 % con ficha en GCAT | Avisa |
 

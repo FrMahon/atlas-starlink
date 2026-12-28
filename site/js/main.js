@@ -111,6 +111,8 @@ async function empezar() {
     abrirFicha(datos)
   }
   const soloHistoria = datos => {
+    intento++
+    clearTimeout(espera)
     if (elegido !== null) mundo.soltar()
     elegido = null
     mundo.soltarHilo()
@@ -215,11 +217,11 @@ async function empezar() {
     $('#todos').focus({ preventScroll: true })
   }
   $('#numeros').append(Object.assign($('#creditos').cloneNode(true), { id: '' })) // también a la vista de quien llega por un link
-  const bajando = indices(i => dato(i, 'estado') === 'bajando')
-  $('#cayendo').hidden = bajando.length === 0
-  $('#cayendo').textContent = `Ver los que están cayendo (${numero.format(bajando.length)})`
-  $('#cayendo').addEventListener('click', () => mostrarGrupo(bajando, CAYENDO,
-    'Estos están bajando y van a quemarse en la atmósfera. Tocá uno para conocerlo.', 'Ver todos', () => mostrarEntrada()))
+  const cayendo = indices(i => dato(i, 'estado') === 'cayendo')
+  $('#cayendo').hidden = cayendo.length === 0
+  $('#cayendo').textContent = `Ver los que están cayendo (${numero.format(cayendo.length)})`
+  $('#cayendo').addEventListener('click', () => mostrarGrupo(cayendo, CAYENDO,
+    'Estos están cayendo y van a quemarse en la atmósfera. Tocá uno para conocerlo.', 'Ver todos', () => mostrarEntrada()))
   $('#hermanos').addEventListener('click', () => {
     const { norad, lanzamiento, original } = quien, propio = nombreDe(quien), nombre = propio || original, cuales = familia()
     mostrarGrupo(cuales, ACENTO, cuales.length === 1 ? `Este subió en el mismo cohete que ${nombre}.` : `Estos ${cuales.length} subieron en el mismo cohete que ${nombre}.`,

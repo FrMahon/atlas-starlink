@@ -47,8 +47,8 @@ Pieza de portafolio de data engineering, original e interactiva para cualquier p
 
 - Dagster orquesta una corrida diaria en GitHub Actions; DuckDB transforma con SQL.
 - Capas: respuesta cruda sin tocar, foto diaria limpia e idempotente, historial por satélite, archivos para la página.
-- Estado por satélite: subiendo, estable, bajando, reentrado o sin datos. Desaparecer de CelesTrak no alcanza para darlo por caído: hace falta que GCAT lo confirme.
-- Controles antes de publicar: cantidad de satélites razonable, sin duplicados, alturas posibles, cruce con lanzamientos y datos recientes. Si uno grave falla, sigue publicada la versión anterior.
+- Estado por satélite: subiendo, estable, bajando, cayendo, reentrado o sin datos. Desaparecer de CelesTrak no alcanza para darlo por caído: hace falta que GCAT lo confirme.
+- Controles antes de publicar: cantidad de satélites razonable, sin duplicados, alturas posibles y datos recientes; el cruce con lanzamientos solo avisa. Si uno grave falla, sigue publicada la versión anterior.
 - El historial empieza con la primera corrida. Una prueba con seis columnas pesó 335 KB por día en Parquet, unos 120 MB por año.
 
 ## Página

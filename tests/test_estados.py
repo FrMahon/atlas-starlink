@@ -75,8 +75,15 @@ def test_usa_la_foto_mas_cercana_a_siete_dias(estado):
     assert estado({9: 400.0, 6: 480.0, 0: 480.0})["estado"] == "estable"
 
 
-def test_sin_historia_pero_viejo_y_bajo_esta_bajando(estado):
-    assert estado({0: 299.0})["estado"] == "bajando"
+def test_sin_historia_pero_viejo_y_bajo_esta_cayendo(estado):
+    assert estado({0: 299.0})["estado"] == "cayendo"
+
+
+@pytest.mark.parametrize("antes, ahora, esperado", [
+    (550.0, 480.0, "bajando"), (305.0, 300.0, "bajando"), (305.0, 299.9, "cayendo"),
+])
+def test_solo_cae_el_que_baja_y_ya_vuela_muy_bajo(estado, antes, ahora, esperado):
+    assert estado({7: antes, 0: ahora})["estado"] == esperado
 
 
 def test_sin_historia_recien_lanzado_y_bajo(estado):

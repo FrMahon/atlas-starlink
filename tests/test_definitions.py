@@ -86,6 +86,15 @@ def test_control_leve_avisa_pero_no_frena(corrida, muestras):
     assert avisos == {"catalogo_al_dia": dg.AssetCheckSeverity.WARN}
 
 
+def test_satelites_sin_su_cohete_avisan_pero_no_frenan(corrida, muestras):
+    correr, _ = corrida
+    orbitas = json.loads((muestras / "starlink.json").read_text())
+    orbitas[0]["OBJECT_ID"] = "2026-999A"  # despegó mientras Launch Library no respondía
+    resultado, hechos = correr("2026-12-26", orbitas)
+    avisos = {e.check_name: e.severity for e in resultado.get_asset_check_evaluations() if not e.passed}
+    assert resultado.success and "archivos_pagina" in hechos
+    assert avisos["con_lanzamiento"] == dg.AssetCheckSeverity.WARN
+
 
 @pytest.fixture
 def sin_launch_library(monkeypatch):

@@ -16,7 +16,8 @@ const VUELOS = ['primer', 'segundo', 'tercer', 'cuarto', 'quinto', 'sexto', 'sé
 const ESTADOS = {
   subiendo: 'Está subiendo hacia su órbita de trabajo.',
   estable: 'Mantiene su altura: está trabajando.',
-  bajando: 'Está bajando. Va a terminar quemándose en la atmósfera.',
+  bajando: 'Está bajando. Puede estar cambiando de órbita o empezando la vuelta a la Tierra.',
+  cayendo: 'Está cayendo. Va a terminar quemándose en la atmósfera.',
   sin_historia: 'Todavía no juntamos suficientes días para saber si sube o baja.',
   sin_datos: 'Hoy no hay datos de su órbita.',
 }
