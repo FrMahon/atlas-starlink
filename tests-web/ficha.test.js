@@ -53,6 +53,14 @@ test('sin los datos del lanzamiento muestra lo que hay', () => {
   assert.doesNotMatch(texto, /undefined|null|NaN/)
 })
 
+test('no dice un mes con 60 días ni un año con 730', () => {
+  const salio = nacimiento => frases({ ...vida, nacimiento }, undefined, HOY)[0]
+  assert.match(salio('2026-10-27'), /hace 60 días/)
+  assert.match(salio('2026-10-26'), /hace 2 meses/)
+  assert.match(salio('2024-12-26'), /hace 23 meses/)
+  assert.match(salio('2024-12-25'), /hace 2 años/)
+})
+
 test('avisa cuando los datos quedaron viejos', () => {
   assert.equal(avisoAtraso('2026-12-26', '2026-12-26'), null)
   assert.equal(avisoAtraso('2026-12-23', '2026-12-26'), null)

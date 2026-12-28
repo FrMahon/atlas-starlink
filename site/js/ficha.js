@@ -27,7 +27,7 @@ export const sinSigla = nombre => nombre.replace(/\s*\[.*\]$/, '')
 
 function hace(cuantos) {
   if (cuantos < 1) return 'hoy'
-  const [n, uno, varios] = cuantos >= 730 ? [cuantos / 365.25, 'año', 'años'] : cuantos >= 60 ? [cuantos / 30.44, 'mes', 'meses'] : [cuantos, 'día', 'días']
+  const [n, uno, varios] = cuantos > 730 ? [cuantos / 365.25, 'año', 'años'] : cuantos > 60 ? [cuantos / 30.44, 'mes', 'meses'] : [cuantos, 'día', 'días']
   return `hace ${Math.floor(n)} ${Math.floor(n) === 1 ? uno : varios}`
 }
 
